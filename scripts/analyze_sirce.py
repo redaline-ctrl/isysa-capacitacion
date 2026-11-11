@@ -1,0 +1,106 @@
+"""Analiza archivos SIRCE sin modificar originales ni importar a producción."""
+import argparse
+import json
+import re
+from pathlib import Path
+import pandas as pd
+
+FIELDS = ['CURP', 'Nombre_SIRCE', 'Curso', 'Inicio', 'Fin', 'Instructor']
+
+def clean(value):
+    return re.sub(r'\s+', ' ', str(value).strip()).upper() if pd.notna(value) else ''
+
+def employees(path):
+    frame = pd.read_excel(path, dtype=str).fillna('')
+    required = ['Clave', 'Nombre', 'Departamento', 'Grupo', 'Puesto', 'CURP']
+    if not set(required).issubset(frame.columns):
+        raise ValueError('La base de colaboradores no tiene las seis columnas esperadas.')
+    frame = frame[required].map(clean)
+    for col in ['Clave', 'CURP']:
+        if frame[col].eq('').any() or frame[col].duplicated().any():
+            raise ValueError(f'Hay {col} vacías o duplicadas. Revisar antes de cruzar.')
+    return frame
+
+def training(path, group, carry_forward=False):
+    raw = pd.read_excel(path, sheet_name=0, header=None, dtype=str)
+    candidates = [i for i in range(len(raw)) if clean(raw.iat[i, 1]) == 'CURP'] if raw.shape[1] > 14 else []
+    if len(candidates) != 1:
+        raise ValueError('No se encontró un encabezado SIRCE único. Revisar formato.')
+    header = candidates[0]
+    expected = {3: 'NOMBRE DEL TRABAJADOR', 7: 'NOMBRE DEL CURSO', 10: 'FECHA DE INICIO', 11: 'FECHA DE TÉRMINO', 14: 'NOMBRE DEL AGENTE CAPACITADOR'}
+    if any(clean(raw.iat[header, col]) != value for col, value in expected.items()):
+        raise ValueError('Las columnas del reporte cambiaron. Revisar antes de continuar.')
+    data = raw.iloc[header + 1:, [1, 3, 7, 10, 11, 14]].copy()
+    data.columns = FIELDS
+    data['Fila_Excel'] = data.index + 1
+    data = data.map(clean)
+    data = data[data['Curso'].ne('')].copy()
+    blank = data.CURP.eq('') & data.Nombre_SIRCE.eq('')
+    data['Identidad_continuada'] = blank
+    if (data.CURP.eq('') != data.Nombre_SIRCE.eq('')).any():
+        raise ValueError('Hay filas con nombre o CURP incompletos de forma asimétrica.')
+    if carry_forward:
+        data[['CURP', 'Nombre_SIRCE']] = data[['CURP', 'Nombre_SIRCE']].replace('', pd.NA).ffill().fillna('')
+    data['Archivo'] = Path(path).name
+    data['Grupo_archivo'] = group
+    for col in ['Inicio', 'Fin']:
+        data[col + '_invalida'] = pd.to_datetime(data[col], format='%d/%m/%Y', errors='coerce').isna()
+    start = pd.to_datetime(data.Inicio, format='%d/%m/%Y', errors='coerce')
+    end = pd.to_datetime(data.Fin, format='%d/%m/%Y', errors='coerce')
+    data['Orden_fechas_invalido'] = end < start
+    return data
+
+def analyze(base, confidence, union, carry_forward=False):
+    e = employees(base)
+    t = pd.concat([training(confidence, 'CONFIANZA', carry_forward), training(union, 'SINDICATO', carry_forward)], ignore_index=True)
+    m = t.merge(e, on='CURP', how='left', validate='many_to_one', indicator=True)
+    known = m._merge.eq('both')
+    identified = m.CURP.ne('')
+    m['Revision'] = ''
+    reasons = [
+        (~identified, 'Identidad pendiente'),
+        (identified & ~known, 'CURP sin coincidencia'),
+        (known & m.Grupo.ne(m.Grupo_archivo), 'Grupo diferente'),
+        (m.Inicio_invalida | m.Fin_invalida | m.Orden_fechas_invalido, 'Fecha inválida'),
+        (m.Instructor.eq(''), 'Sin instructor'),
+    ]
+    for mask, label in reasons:
+        m.loc[mask, 'Revision'] += label + '; '
+    key = ['CURP', 'Curso', 'Inicio', 'Fin']
+    report = {
+        'modo': 'ANALISIS; NO IMPORTA NI MODIFICA DATOS',
+        'continuidad_identidad_simulada_sin_confirmacion_RH': carry_forward,
+        'colaboradores': len(e), 'grupos': e.Grupo.value_counts().to_dict(),
+        'departamentos': e.Departamento.nunique(),
+        'participaciones': len(t), 'nombres_de_curso_sin_homologar': t.Curso.nunique(),
+        'filas_con_identidad_continuada_o_pendiente': int(t.Identidad_continuada.sum()),
+        'participaciones_con_coincidencia_CURP': int(known.sum()),
+        'personas_con_coincidencia_CURP': m.loc[known, 'CURP'].nunique(),
+        'personas_identificadas_sin_coincidencia': m.loc[identified & ~known, 'CURP'].nunique(),
+        'participaciones_con_grupo_diferente': int((known & m.Grupo.ne(m.Grupo_archivo)).sum()),
+        'duplicados_clave_provisional_identificados': int(t.loc[t.CURP.ne('')].duplicated(key).sum()),
+        'advertencia': 'No valida legalmente las CURP. No homologa nombres de cursos. No deduce asistencia, aprobación ni calificaciones.'
+    }
+    return report, m.drop(columns=['_merge'])
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--colaboradores', required=True)
+    p.add_argument('--confianza', required=True)
+    p.add_argument('--sindicato', required=True)
+    p.add_argument('--output', required=True, help='Directorio privado; nunca public/')
+    p.add_argument('--simular-continuidad', action='store_true', help='Analiza la hipótesis de continuidad del trabajador anterior; no confirma identidades ni autoriza importación')
+    a = p.parse_args()
+    out = Path(a.output).resolve()
+    if 'public' in [part.lower() for part in out.parts]:
+        p.error('El reporte contiene datos personales. Elige un directorio fuera de public/.')
+    report, rows = analyze(a.colaboradores, a.confianza, a.sindicato, a.simular_continuidad)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'resumen.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
+    # XLSX avoids formula execution when opening a CSV report with untrusted input.
+    with pd.ExcelWriter(out / 'revision.xlsx', engine='xlsxwriter', engine_kwargs={'options': {'strings_to_formulas': False, 'strings_to_urls': False}}) as writer:
+        rows.to_excel(writer, index=False, sheet_name='Revision')
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+if __name__ == '__main__':
+    main()

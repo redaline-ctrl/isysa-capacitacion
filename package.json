@@ -1,0 +1,1 @@
+{"name":"isysa-capacitacion","version":"0.1.0","private":true,"description":"Primera propuesta navegable y modelo de datos para RH de ISYSA","scripts":{"check":"node --check public/assets/app.js"}}

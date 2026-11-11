@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+/vendor/
+/node_modules/
+/storage/*
+!/storage/private/
+/storage/private/*
+!/storage/private/.gitkeep
+__pycache__/
+*.pyc
+*.xls
+*.xlsx
+*.pdf
+*.zip
