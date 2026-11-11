@@ -34,7 +34,7 @@ final class SirceImport
         $rows = DB::table('import_rows')->where('batch_id', $id)->orderBy('excel_row')
             ->get(['id', 'raw_data', 'review_status']);
         $metadata = json_decode($rows->first()->raw_data, true, flags: JSON_THROW_ON_ERROR);
-        $review = (array) $batch + ['sources' => $metadata['sources']];
+        $review = (array) $batch + ['sources' => $metadata['sources'], 'parent_batch' => $metadata['parent_batch'] ?? null];
         if ($batch->status === 'confirmado') {
             $excluded = $rows->skip(1)->whereIn('review_status', ['ignorado', 'conflicto'])->map(function ($row) {
                 $source = json_decode($row->raw_data, true, flags: JSON_THROW_ON_ERROR);
@@ -47,9 +47,7 @@ final class SirceImport
             })->values()->all();
             return $review + ['summary' => $metadata['summary'], 'excluded' => $excluded];
         }
-        $stored = $rows->skip(1)->mapWithKeys(
-            fn ($row) => [$row->id => json_decode($row->raw_data, true, flags: JSON_THROW_ON_ERROR)]
-        );
+        $stored = collect($this->sourceRows($rows->skip(1)));
 
         $employees = DB::table('employees')->orderBy('id')
             ->get(['id', 'curp', 'employee_key', 'name', 'department', 'staff_group', 'job_title', 'active']);
@@ -82,7 +80,9 @@ final class SirceImport
         foreach ($trainingRows as $rowId => $row) {
             $values = $row['values'];
             $session = $row['session_key'];
-            $curp = $values['CURP'];
+            $continuation = $row['continuation'];
+            $inherited = $continuation['curp'] ?? '';
+            $curp = $values['CURP'] ?: (isset($identities[$inherited]) ? $inherited : '');
             $known = $identities[$curp] ?? null;
             $issues = $this->trainingIssues($values, $known);
             $usable = $issues === [];
@@ -92,7 +92,8 @@ final class SirceImport
             if ($usable && $known && strtoupper($known['group']) !== $values['Grupo_archivo']) {
                 $issues[] = 'Grupo distinto al padrón';
             }
-            if ($usable && $known && $this->nameKey($known['name']) !== $values['Nombre_SIRCE']) {
+            $reportedName = $values['Nombre_SIRCE'] ?: ($continuation['name'] ?? '');
+            if ($usable && $known && $this->nameKey($known['name']) !== $reportedName) {
                 $issues[] = 'Nombre distinto al padrón para esta CURP';
             }
             if ($usable && $known) {
@@ -115,6 +116,7 @@ final class SirceImport
             }
             $training[] = $row + [
                 'id' => $rowId, 'issues' => $issues, 'usable' => $usable,
+                'effective_curp' => $curp,
                 'selected' => $usable && $known && !array_diff($issues, ['Instructor sin dato']),
             ];
         }
@@ -125,6 +127,71 @@ final class SirceImport
         ];
         $review['revision'] = hash('sha256', $this->json($review));
         return $review;
+    }
+
+    private function sourceRows(iterable $records): array
+    {
+        $rows = [];
+        $previous = [];
+        $anchors = [];
+        foreach ($records as $record) {
+            $row = json_decode($record->raw_data, true, flags: JSON_THROW_ON_ERROR);
+            $source = $row['source'];
+            if ($source !== 'employees' && !array_key_exists('continuation', $row)) {
+                $values = $row['values'];
+                if (($previous[$source] ?? 0) + 1 !== $row['row'] || $values['Curso'] === '') {
+                    unset($anchors[$source]);
+                }
+                $row['continuation'] = null;
+                if ($values['Identidad_continuada'] && $values['Curso'] !== '') {
+                    $row['continuation'] = $anchors[$source] ?? null;
+                } else {
+                    unset($anchors[$source]);
+                    if ($values['Curso'] !== '' && $values['Nombre_SIRCE'] !== '' && preg_match(self::CURP, $values['CURP'])) {
+                        $anchors[$source] = ['curp' => $values['CURP'], 'name' => $values['Nombre_SIRCE'], 'row' => $row['row']];
+                    }
+                }
+                $previous[$source] = $row['row'];
+            }
+            $rows[$record->id] = $row;
+        }
+        return $rows;
+    }
+
+    public function recover(int $batch, int $user): int
+    {
+        $original = DB::table('import_batches')->where('id', $batch)->where('status', 'confirmado')->first();
+        abort_unless($original, 404);
+        $hash = hash('sha256', 'sirce-recovery:'.$batch.':'.$original->sha256);
+        $existing = DB::table('import_batches')->where('sha256', $hash)->value('id');
+        if ($existing) {
+            return $existing;
+        }
+        $records = DB::table('import_rows')->where('batch_id', $batch)->orderBy('excel_row')->get();
+        $metadata = json_decode($records->first()->raw_data, true, flags: JSON_THROW_ON_ERROR);
+        $sourceRows = $this->sourceRows($records->skip(1));
+        $excluded = $records->skip(1)->filter(
+            fn ($record) => $record->review_status === 'ignorado' && $sourceRows[$record->id]['source'] !== 'employees'
+        );
+        abort_if($excluded->isEmpty(), 422, 'Este lote no tiene cursos excluidos.');
+        $id = DB::table('import_batches')->insertGetId([
+            'filename' => $original->filename, 'sha256' => $hash, 'status' => 'revision', 'uploaded_by' => $user,
+        ]);
+        $rows = [[
+            'batch_id' => $id, 'excel_row' => 0, 'review_status' => 'ignorado',
+            'raw_data' => $this->json(['sources' => $metadata['sources'], 'parent_batch' => $batch]),
+        ]];
+        foreach ($excluded as $record) {
+            $rows[] = [
+                'batch_id' => $id, 'excel_row' => $record->excel_row, 'review_status' => 'pendiente',
+                'raw_data' => $this->json($sourceRows[$record->id]),
+            ];
+        }
+        foreach (array_chunk($rows, 200) as $chunk) {
+            DB::table('import_rows')->insert($chunk);
+        }
+        Audit::record($user, 'sirce.recuperacion', 'import_batch', $id, null, ['parent_batch' => $batch]);
+        return $id;
     }
 
     private function reviewEmployees(array $rows, $employees): array
@@ -230,7 +297,7 @@ final class SirceImport
             $row = $byId[$id] ?? null;
             abort_unless($row && $row['usable'], 422, 'Hay filas seleccionadas que requieren corregir el Excel.');
             $sourceCurp = $row['values']['CURP'];
-            $curp = $sourceCurp !== '' ? $sourceCurp : strtoupper($decisions['identities'][$id] ?? '');
+            $curp = $sourceCurp !== '' ? $sourceCurp : strtoupper($decisions['identities'][$id] ?? $row['effective_curp']);
             abort_unless(isset($review['identities'][$curp]), 422, "Selecciona una CURP válida para la fila {$row['row']}.");
             $chosen[$row['session_key']][$id] = $curp;
         }
@@ -275,7 +342,7 @@ final class SirceImport
                     $pair + ['group_at_training' => $this->group($session['group'])]
                 );
                 $summary[$existing ? 'participations_existing' : 'participations_created']++;
-                unset($row['id'], $row['issues'], $row['usable'], $row['selected']);
+                unset($row['id'], $row['issues'], $row['usable'], $row['selected'], $row['effective_curp'], $row['continuation']);
                 DB::table('import_rows')->where('id', $id)->update([
                     'review_status' => $existing ? 'existente' : 'nuevo',
                     'participation_id' => $participation,
@@ -286,7 +353,9 @@ final class SirceImport
         DB::table('import_rows')->where('batch_id', $batch)->where('review_status', 'pendiente')
             ->update(['review_status' => 'ignorado']);
         DB::table('import_rows')->where('batch_id', $batch)->where('excel_row', 0)
-            ->update(['raw_data' => $this->json(['sources' => $review['sources'], 'summary' => $summary])]);
+            ->update(['raw_data' => $this->json([
+                'sources' => $review['sources'], 'parent_batch' => $review['parent_batch'], 'summary' => $summary,
+            ])]);
         DB::table('import_batches')->where('id', $batch)->update(['status' => 'confirmado', 'confirmed_at' => now()]);
         Audit::record($user, 'sirce.confirmado', 'import_batch', $batch, null, $summary);
         return $summary;

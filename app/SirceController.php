@@ -71,14 +71,9 @@ final class SirceController
                 'raw_data' => json_encode(['sources' => $sources], JSON_THROW_ON_ERROR),
             ]];
             foreach (self::FILES as $index => $source) {
-                $previous = null;
                 foreach ($parsed[$index] as $row) {
                     $data = ['source' => $source, 'row' => (int) $row['Fila_Excel'], 'values' => $row];
                     if ($source !== 'employees') {
-                        $data['suggested_curp'] = $row['Identidad_continuada'] ? $previous : null;
-                        if (!$row['Identidad_continuada']) {
-                            $previous = $row['CURP'] !== '' && $row['Nombre_SIRCE'] !== '' ? $row['CURP'] : null;
-                        }
                         $data['session_key'] = $import->sessionKey($row);
                     }
                     $rows[] = [
@@ -101,6 +96,11 @@ final class SirceController
     {
         return response()->json(DB::transaction(fn () => $import->review($batch)))
             ->header('Cache-Control', 'no-store');
+    }
+
+    public function recover(Request $request, int $batch, SirceImport $import)
+    {
+        return ['id' => $import->locked(fn () => $import->recover($batch, $request->user()->id))];
     }
 
     public function confirm(Request $request, int $batch, SirceImport $import)

@@ -50,7 +50,9 @@ async function openSirceBatch(id) {
     sirceReview = review;
     sirceChoices = {
         rows: new Set(review.training?.filter(row => row.selected).map(row => row.id)),
-        identities: {},
+        identities: Object.fromEntries((review.training ?? [])
+            .filter(row => !row.values.CURP && row.effective_curp)
+            .map(row => [row.id, row.effective_curp])),
         sessions: Object.fromEntries(Object.entries(review.sessions ?? {}).map(([key, item]) => [key, {
             course: item.course_id ? String(item.course_id) : 'new', edition: '', evaluation: '',
         }])),
@@ -66,7 +68,8 @@ function sirceReviewMarkup() {
     const review = sirceReview;
     const files = Object.entries(review.sources).map(([key, source]) =>
         `<small class="sirce-source">${sirceSources[key]} · ${escapeHtml(source.filename)}</small>`).join('');
-    const header = `<section class="panel course sirce-panel"><h2>Lote #${review.id}</h2>${files}</section>`;
+    const header = `<section class="panel course sirce-panel"><h2>Lote #${review.id}</h2>
+        ${review.parent_batch ? `<p>Recuperación de cursos del lote #${review.parent_batch}</p>` : ''}${files}</section>`;
     if (review.status === 'confirmado') {
         const total = review.summary;
         const excluded = review.excluded.map(row => `<tr>
@@ -76,6 +79,7 @@ function sirceReviewMarkup() {
             <p>${total.employees_created} colaboradores, ${total.courses_created} cursos y ${total.editions_created} ediciones creados.</p>
             <p>${total.participations_created} participaciones nuevas y ${total.participations_existing} vinculadas a registros existentes.</p>
             <p>${total.training_excluded} filas de capacitación excluidas y ${total.employee_conflicts} conflictos en el padrón.</p>
+            ${total.training_excluded ? '<button class="btn primary" id="sirce-recover" type="button">Revisar cursos excluidos</button><p id="sirce-recover-status" role="status"></p>' : ''}
             </section>
             <details class="panel course sirce-panel"><summary>Filas excluidas o con conflicto</summary>
             ${table(['Reporte y fila', 'Registro', 'CURP', 'Estado'], excluded, 'Todas las filas válidas quedaron vinculadas.')}
@@ -102,7 +106,7 @@ function sirceReviewMarkup() {
         </details>
         <section class="panel course sirce-panel sirce-table">
             <h2>Participaciones</h2>
-            <p>Confirma la identidad de las filas sin CURP y marca las que quieras incluir.</p>
+            <p>Los cursos en filas consecutivas sin CURP ni nombre se asignan al colaborador que inicia el bloque. Revisa la asignación y marca las filas que quieras incluir.</p>
             <label>Mostrar <select id="sirce-filter">
                 ${[['all', 'Todas'], ['issues', 'Con observaciones'], ['identity', 'Sin CURP en el reporte'], ['included', 'Incluidas']]
                     .map(([value, label]) => `<option value="${value}" ${sirceChoices.filter === value ? 'selected' : ''}>${label}</option>`).join('')}
@@ -127,7 +131,8 @@ function sirceReviewMarkup() {
 function sirceTrainingRow(row) {
     const value = row.values;
     const identified = sirceReview.identities[value.CURP];
-    const suggested = sirceReview.identities[row.suggested_curp];
+    const continuation = row.continuation;
+    const inherited = continuation ? `<small class="sirce-source">Colaborador del bloque · fila ${continuation.row}</small>` : '';
     const manual = sirceChoices.identities[row.id] ?? '';
     const differentName = row.issues.includes('Nombre distinto al padrón para esta CURP');
     const reportedName = differentName ? `<small class="sirce-source">Reporte: ${escapeHtml(value.Nombre_SIRCE)}</small>` : '';
@@ -136,13 +141,13 @@ function sirceTrainingRow(row) {
         : `<input class="field" type="text" maxlength="18" list="sirce-identities" data-sirce-curp="${row.id}"
             aria-label="CURP de ${sirceSources[row.source]}, fila ${row.row}" placeholder="Selecciona CURP" value="${escapeHtml(manual)}">
             <small class="sirce-source" data-sirce-person="${row.id}"></small>
-            ${suggested ? `<button class="text-button" type="button" data-sirce-suggest="${row.id}">Asignar ${escapeHtml(suggested.name)} (última fila identificada)</button>` : ''}`;
+            ${inherited}${reportedName}`;
     return `<tr data-sirce-row="${row.id}">
         <td><input type="checkbox" data-sirce-include="${row.id}" aria-label="Incluir ${sirceSources[row.source]}, fila ${row.row}"
             ${sirceChoices.rows.has(row.id) ? 'checked' : ''} ${!row.usable || (!value.CURP && !sirceReview.identities[manual]) ? 'disabled' : ''}></td>
         <td>${sirceSources[row.source]} · ${row.row}</td>
         <td>${escapeHtml(value.Curso_original)}<small class="sirce-source">${escapeHtml(value.Inicio)} al ${escapeHtml(value.Fin)}</small></td>
-        <td>${identity}</td><td><small class="sirce-issues">${escapeHtml(row.issues.join(' · ')) || 'Coincidencia por CURP'}</small>
+        <td>${identity}</td><td><small class="sirce-issues">${escapeHtml(row.issues.join(' · ')) || (continuation ? 'Curso del mismo colaborador' : 'Coincidencia por CURP')}</small>
         <small class="sirce-source" data-sirce-existing></small></td>
         </tr>`;
 }
@@ -256,13 +261,20 @@ document.addEventListener('change', event => {
 
 document.addEventListener('click', async event => {
     const button = event.target.closest('button');
-    if (button?.dataset.sirceSuggest) {
-        const id = Number(button.dataset.sirceSuggest);
-        const row = sirceReview.training.find(item => item.id === id);
-        const input = document.querySelector(`[data-sirce-curp="${id}"]`);
-        input.value = row.suggested_curp;
-        setSirceIdentity(input);
-        input.focus();
+    if (button?.id === 'sirce-recover') {
+        button.disabled = true;
+        const status = $('#sirce-recover-status');
+        status.textContent = 'Preparando la revisión…';
+        try {
+            const result = await api(`imports/${sirceReview.id}/recover`, 'POST');
+            await openSirceBatch(result.id);
+            await loadSirceHistory();
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+        return;
     }
     if (button?.id !== 'sirce-open' || !$('#sirce-history').value) return;
     button.disabled = true;

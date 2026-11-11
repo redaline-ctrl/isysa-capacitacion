@@ -11,7 +11,7 @@
 
 - Colaboradores: Clave, Nombre, Departamento, Grupo, Puesto y CURP. 372 filas; 266 sindicato y 106 confianza; 14 departamentos.
 - Confianza: 293 participaciones. Sindicato: 270. Total: 563.
-- Hay 296 filas sin nombre y CURP; no son celdas combinadas verticalmente. Hipótesis de continuidad del trabajador anterior que necesita validación humana.
+- Hay 296 filas sin nombre y CURP. En este formato, las filas consecutivas de cursos con ambas celdas vacías pertenecen a quien inicia el bloque.
 - Condicionado a esa continuidad: 262 CURP distintas; 518 participaciones coinciden por CURP con 245 colaboradores; 17 personas (45 participaciones) no coinciden; 4 participaciones tienen grupo diferente. No modificar CURP a partir de una coincidencia de nombre.
 - 57 nombres de curso tras ajustar espacios y mayúsculas, sin homologar variantes, acentos o sufijos.
 - No hay calificaciones en los reportes. No asumir aprobación ni asistencia por aparecer en ellos.
@@ -21,7 +21,7 @@
 
 1. Cargar y calcular hash del archivo. Registrar usuario, fecha y procedencia.
 2. Validar formato, encabezado, identidades y fechas. Mostrar filas con problemas.
-3. Relacionar personas por CURP; conservar clave interna para búsqueda y referencias.
+3. Relacionar personas por CURP. Las filas consecutivas de cursos con identidad vacía heredan la CURP y el nombre del inicio de su bloque dentro del mismo reporte.
 4. Consultar los alias aprobados y elegir el curso de destino; conservar el nombre de origen. La elección manual se aplica al grupo del reporte revisado.
 5. Usar coincidencia provisional CURP + curso + fechas como ayuda; si cambia nombre/fecha, revisar antes de crear otra participación. Un curso puede tener dos grupos o sesiones en la misma fecha; la clave no basta para resolver todos los casos.
 6. Confirmar diferencias y aplicar en una transacción. Reimportar un archivo no duplica participaciones.

@@ -48,6 +48,7 @@ Route::prefix('api')->group(function () {
             Route::get('imports', [SirceController::class, 'index'])->block(15, 15);
             Route::post('imports', [SirceController::class, 'upload'])->block(120, 15);
             Route::get('imports/{batch}', [SirceController::class, 'show'])->whereNumber('batch')->block(30, 15);
+            Route::post('imports/{batch}/recover', [SirceController::class, 'recover'])->whereNumber('batch')->block(30, 15);
             Route::post('imports/{batch}/confirm', [SirceController::class, 'confirm'])->whereNumber('batch')->block(120, 15);
         });
     });
