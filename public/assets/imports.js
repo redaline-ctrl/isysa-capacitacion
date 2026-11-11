@@ -135,7 +135,8 @@ function sirceTrainingRow(row) {
     const inherited = continuation ? `<small class="sirce-source">Colaborador del bloque · fila ${continuation.row}</small>` : '';
     const manual = sirceChoices.identities[row.id] ?? '';
     const differentName = row.issues.includes('Nombre distinto al padrón para esta CURP');
-    const reportedName = differentName ? `<small class="sirce-source">Reporte: ${escapeHtml(value.Nombre_SIRCE)}</small>` : '';
+    const reportedName = differentName
+        ? `<small class="sirce-source">Reporte: ${escapeHtml(value.Nombre_SIRCE || continuation?.name)}</small>` : '';
     const identity = value.CURP || !row.usable
         ? `${escapeHtml(identified?.name ?? value.Nombre_SIRCE)}<small class="sirce-source">${escapeHtml(value.CURP)}</small>${reportedName}`
         : `<input class="field" type="text" maxlength="18" list="sirce-identities" data-sirce-curp="${row.id}"

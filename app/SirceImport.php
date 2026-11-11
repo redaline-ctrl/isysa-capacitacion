@@ -93,7 +93,7 @@ final class SirceImport
                 $issues[] = 'Grupo distinto al padrón';
             }
             $reportedName = $values['Nombre_SIRCE'] ?: ($continuation['name'] ?? '');
-            if ($usable && $known && $this->nameKey($known['name']) !== $reportedName) {
+            if ($usable && $known && $this->nameParts($known['name']) !== $this->nameParts($reportedName)) {
                 $issues[] = 'Nombre distinto al padrón para esta CURP';
             }
             if ($usable && $known) {
@@ -228,7 +228,7 @@ final class SirceImport
             }
             $state = $issues ? 'conflict' : ($person ? 'existing' : 'new');
             if ($person && (
-                $this->nameKey($person->name) !== $value['Nombre'] ||
+                $this->nameParts($person->name) !== $this->nameParts($value['Nombre']) ||
                 $this->nameKey($person->department) !== $value['Departamento'] ||
                 $this->nameKey($person->staff_group) !== $value['Grupo'] ||
                 $this->nameKey($person->job_title) !== $value['Puesto']
@@ -402,6 +402,13 @@ final class SirceImport
     private function nameKey(string $value): string
     {
         return mb_strtoupper(preg_replace('/\s+/u', ' ', trim($value)));
+    }
+
+    private function nameParts(string $name): array
+    {
+        $parts = explode(' ', $this->nameKey($name));
+        sort($parts, SORT_STRING);
+        return $parts;
     }
 
     private function json(array $value): string
