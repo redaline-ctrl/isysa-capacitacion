@@ -3,9 +3,9 @@
 ## Usuarios y operación
 
 - Coordinador de RH y practicantes, desde distintas computadoras.
-- Propuesta: servidor PHP/MySQL en red interna; funcionamiento sin internet mientras servidor y LAN estén disponibles. Instalación pendiente.
-- Coordinador: administra datos, revisa importaciones, corrige y consulta bitácora.
-- Capturista: permisos acotados para resultados y archivos; operaciones finales por definir con RH.
+- Laravel y MySQL se ejecutan en el servidor. La red interna permite compartir la base entre equipos.
+- Coordinador: da de alta catálogos y participaciones, captura resultados, gestiona constancias y consulta la bitácora.
+- Capturista: consulta registros, captura resultados y adjunta o reemplaza constancias.
 
 ## Fuentes
 
@@ -43,7 +43,7 @@
 - Archivo original privado, nombres internos aleatorios, validación de tipo/tamaño y permisos del lado servidor.
 - Sustituciones auditadas; conservación histórica según política que RH defina.
 - Foto recibida: referencia del formato; no es el PDF digital a cargar.
-- La demo solo previsualiza PDF en memoria del navegador; no prueba almacenamiento privado.
+- El servidor guarda el PDF en almacenamiento privado y verifica la sesión al abrirlo.
 
 ## Diseño
 

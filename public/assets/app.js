@@ -1,36 +1,448 @@
 'use strict';
-// Prototipo: personas ficticias, cambios en memoria; al recargar se restablecen.
+
 const icons={home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',book:'<path d="M12 5v16M3 3h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6"/>',grid:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',file:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8M8 17h5"/>',check:'<path d="m5 12 4 4L19 6"/>',arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k]||icons.file}</svg>`;
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const people=[{id:1,key:'DEMO-001',name:'Ana Martínez López',dept:'Recursos humanos',group:'Confianza',role:'Coordinación de RH'},{id:2,key:'DEMO-002',name:'Carlos Pérez Díaz',dept:'Mantenimiento industrial',group:'Sindicato',role:'Técnico de mantenimiento'},{id:3,key:'DEMO-003',name:'Lucía Hernández Ruiz',dept:'Control de calidad',group:'Confianza',role:'Analista de calidad'},{id:4,key:'DEMO-004',name:'Diego Sánchez Torres',dept:'Molinos y envasados',group:'Sindicato',role:'Operador de producción'}];
-const courses=[{id:1,name:'Buenas prácticas de manufactura',date:'2026-07-27',eval:true,instructor:'Instructor de demostración'},{id:2,name:'Seguridad y salud en el trabajo',date:'2026-09-21',eval:true,instructor:'Instructor de demostración'},{id:3,name:'Responsabilidad social y DDHH',date:'2026-09-21',eval:false,instructor:'Instructor de demostración'}];
-const records=[{p:1,c:1,g:9},{p:2,c:1,g:5},{p:3,c:1,g:8.5},{p:4,c:1,g:null},{p:1,c:2,g:8},{p:2,c:2,g:null},{p:4,c:2,g:6},{p:1,c:3,g:null},{p:3,c:3,g:null}];
-const documents=new Map();const $=s=>document.querySelector(s);let route='inicio';
-const names={inicio:'Inicio',colaboradores:'Colaboradores',cursos:'Cursos',importaciones:'Importaciones',matriz:'Matriz y reportes'};
-const navIcons={inicio:'home',colaboradores:'users',cursos:'book',importaciones:'upload',matriz:'grid'};
-$('nav').innerHTML=Object.entries(names).map(([k,v])=>`<a href="#${k}" data-nav="${k}">${icon(navIcons[k])}<span>${v}</span></a>`).join('');
-const date=s=>new Intl.DateTimeFormat('es-MX',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(s+'T12:00:00Z'));
-const initials=n=>n.split(' ').slice(0,2).map(s=>s[0]).join('');
-function badge(r){const c=courses.find(c=>c.id===r.c);return !c.eval?'<span class="badge">No aplica</span>':r.g===null?'<span class="badge orange">Sin capturar</span>':`<span class="badge ${r.g>=6?'green':'red'}">${r.g} · ${r.g>=6?'Aprobado':'No aprobado'}</span>`;}
-function head(title,desc,action=''){return `<div class="page-head"><div><p class="eyebrow">ISYSA / CAPACITACIÓN</p><h1>${title}</h1><p>${desc}</p></div>${action}</div>`;}
-function personCell(p){return `<div class="person"><span class="initials">${initials(p.name)}</span><div><strong>${p.name}</strong><small>${p.key}</small></div></div>`;}
-function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').style.display='none',3500);}
-function render(){route=location.hash.slice(1)||'inicio';if(!names[route])route='inicio';$('#crumb').textContent=names[route];document.querySelectorAll('[data-nav]').forEach(a=>{a.classList.toggle('active',a.dataset.nav===route);if(a.dataset.nav===route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});$('#main').className='entrance';$('#main').innerHTML=({inicio:home,colaboradores:collaborators,cursos:coursePage,importaciones:imports,matriz:matrix}[route])();if(route==='colaboradores')filterPeople();}
-function home(){const pending=records.filter(r=>courses.find(c=>c.id===r.c).eval&&r.g===null).length;return head('El aprendizaje, en un solo lugar.','Consulta el historial, organiza tus cursos y da seguimiento a cada resultado.',`<a class="btn primary" href="#importaciones">${icon('upload')} Importar desde SIRCE</a>`)+`<section class="hero"><p class="eyebrow">DESARROLLO QUE NOS MUEVE</p><h2>Cada capacitación cuenta.</h2><p>Un espacio para conectar a nuestros colaboradores con su formación. Encuentra personas, cursos y documentos con facilidad.</p><a class="btn" href="#colaboradores">Explorar colaboradores ${icon('arrow')}</a></section><div class="stats">${[[people.length,'Colaboradores','En esta demostración','users'],[courses.length,'Ediciones de cursos','Con historial de participantes','book'],[pending,'Calificaciones pendientes','De cursos con evaluación','check'],[documents.size,'Constancias adjuntas','Vista temporal de demostración','file']].map(([n,t,s,i])=>`<div class="stat"><div class="stat-top">${t}${icon(i)}</div><strong>${n}</strong><small>${s}</small></div>`).join('')}</div><div class="grid"><section class="panel"><div class="panel-title"><h2>Explora a tu equipo</h2><a href="#colaboradores">Ver colaboradores →</a></div>${peopleTable(people.slice(0,3))}</section><section class="panel"><div class="panel-title"><h2>Accesos rápidos</h2></div>${[['cursos','book','Capturar calificaciones','Abre una edición y registra resultados'],['matriz','grid','Consultar la matriz','Cruza personas y cursos'],['importaciones','upload','Revisar una importación','Conoce el proceso de SIRCE']].map(([r,i,t,s])=>`<a class="task" href="#${r}">${icon(i)}<div><strong>${t}</strong><small>${s}</small></div><span class="arrow">→</span></a>`).join('')}</section></div>`;}
-function peopleTable(ps){return `<div class="table-wrap"><table><thead><tr><th>Colaborador</th><th>Departamento</th><th>Grupo</th><th>Perfil</th></tr></thead><tbody>${ps.map(p=>`<tr><td>${personCell(p)}</td><td>${p.dept}</td><td><span class="badge">${p.group}</span></td><td><button class="text-button" data-person="${p.id}">Ver perfil →</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty">No se encontraron colaboradores.</td></tr>'}</tbody></table></div>`;}
-function collaborators(){return head('Colaboradores','Encuentra a cada persona y consulta su trayectoria de capacitación.')+`<div class="toolbar"><input class="field" id="people-search" placeholder="Buscar por nombre o clave…" aria-label="Buscar en colaboradores" value="${esc($('#global-search').value)}"><select id="group-filter" aria-label="Filtrar por grupo"><option value="">Todos los grupos</option><option>Confianza</option><option>Sindicato</option></select><select id="dept-filter" aria-label="Filtrar por departamento"><option value="">Todos los departamentos</option>${[...new Set(people.map(p=>p.dept))].map(d=>`<option>${d}</option>`).join('')}</select><span id="people-count" class="count"></span></div><section class="panel" id="people-table"></section>`;}
-const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function filterPeople(){const q=normalize($('#people-search').value);const ps=people.filter(p=>normalize(p.name+' '+p.key).includes(q)&&(!$('#group-filter').value||p.group===$('#group-filter').value)&&(!$('#dept-filter').value||p.dept===$('#dept-filter').value));$('#people-table').innerHTML=peopleTable(ps);$('#people-count').textContent=`${ps.length} colaboradores de ejemplo`;}
-function coursePage(){return head('Cursos y ediciones','Selecciona una edición para consultar participantes y capturar calificaciones.')+`<div class="course-list">${courses.map(c=>`<section class="panel course"><p class="eyebrow">${c.eval?'CON EVALUACIÓN · MÍNIMO 6':'SIN EVALUACIÓN'}</p><h2>${c.name}</h2><p>${date(c.date)}</p><p>${c.instructor}</p><div class="course-bottom"><span class="count">${records.filter(r=>r.c===c.id).length} participantes</span><button class="btn" data-course="${c.id}">Abrir edición ${icon('arrow')}</button></div></section>`).join('')}</div>`;}
-function imports(){return head('Importaciones desde SIRCE','La captura empieza en SIRCE. Aquí se complementan los resultados.')+`<div class="notice">Esta primera entrega incluye el analizador de archivos como script local. La carga desde esta pantalla y el guardado en la base compartida están pendientes de implementación.</div><section class="panel"><div class="panel-title"><h2>Un proceso con revisión antes de guardar</h2></div>${[['01','Cargar archivos','Base de colaboradores y reportes .xls de confianza y sindicato.'],['02','Revisar coincidencias','Cruzar CURP, señalar personas sin coincidencia y revisar cambios.'],['03','Confirmar importación','Agregar participaciones nuevas y conservar las calificaciones existentes.'],['04','Completar resultados','Capturar únicamente asistencia, calificaciones y documentos faltantes.']].map(([n,t,s])=>`<div class="task"><span class="initials">${n}</span><div><strong>${t}</strong><small>${s}</small></div></div>`).join('')}</section><section class="panel course"><h2>Reglas que protegen el historial</h2><p>Los cambios de curso o fecha requieren revisión. Un registro ausente en otra descarga no se elimina automáticamente.</p><p>La continuidad del trabajador en filas sin nombre ni CURP debe confirmarse antes de importar.</p></section>`;}
-function matrix(){return head('Matriz de capacitación','Vista de las ediciones de ejemplo. “Sin registro” no significa curso obligatorio pendiente.',`<button class="btn" id="export">${icon('file')} Exportar CSV</button>`)+`<section class="panel"><div class="table-wrap"><table><thead><tr><th>Colaborador</th>${courses.map(c=>`<th>${c.name}<br><small>${date(c.date)}</small></th>`).join('')}</tr></thead><tbody>${people.map(p=>`<tr><td><button class="text-button" data-person="${p.id}">${p.name}</button></td>${courses.map(c=>{const r=records.find(r=>r.p===p.id&&r.c===c.id);return `<td>${r?badge(r):'<span class="badge">Sin registro</span>'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></section><div class="notice">Los cambios del prototipo viven en memoria y se restablecen al recargar. El guardado compartido llegará con el servidor y la base de datos.</div>`;}
-function openDialog(html){$('#detail-body').innerHTML=html;if(!$('#detail').open)$('#detail').showModal();}
-function profile(id,tab='courses'){const p=people.find(p=>p.id===id);const rs=records.filter(r=>r.p===id);openDialog(`<p class="eyebrow">PERFIL DEL COLABORADOR · EJEMPLO</p><h1>${p.name}</h1><div class="profile-meta">${[['Clave',p.key],['Departamento',p.dept],['Grupo',p.group],['Puesto',p.role]].map(([k,v])=>`<div><span>${k}</span>${v}</div>`).join('')}</div><div class="tabs"><button class="${tab==='courses'?'active':''}" data-profile-tab="courses" data-id="${id}">Capacitaciones</button><button class="${tab==='docs'?'active':''}" data-profile-tab="docs" data-id="${id}">Constancias</button></div>${tab==='courses'?`<div class="table-wrap"><table><thead><tr><th>Curso</th><th>Fecha</th><th>Resultado</th></tr></thead><tbody>${rs.map(r=>{const c=courses.find(c=>c.id===r.c);return `<tr><td>${c.name}</td><td>${date(c.date)}</td><td>${badge(r)}</td></tr>`;}).join('')}</tbody></table></div>`:`<div class="notice">Los PDF se abren temporalmente en este navegador. No se suben a un servidor ni se conservan al recargar.</div>${rs.map(r=>{const c=courses.find(c=>c.id===r.c),d=documents.get(`${id}-${r.c}`);return `<div class="task"><div><strong>${c.name}</strong><small>${date(c.date)}${d?' · '+esc(d.name):' · Sin archivo adjunto'}</small></div>${d?`<button class="btn" data-view-doc="${id}-${r.c}">Ver PDF</button>`:''}<label class="btn">${d?'Reemplazar':'Adjuntar PDF'}<input type="file" accept="application/pdf,.pdf" data-pdf="${id}-${r.c}" data-id="${id}" hidden></label></div>`;}).join('')}<div id="pdf-preview"></div>`}`);}
-function openCourse(id){const c=courses.find(c=>c.id===id);openDialog(`<p class="eyebrow">EDICIÓN DE CURSO · EJEMPLO</p><h1>${c.name}</h1><p>${date(c.date)} · ${c.instructor}</p><div class="notice">${c.eval?'Calificaciones de 0 a 10; aprobado desde 6. Vacío significa sin capturar.':'Este curso no requiere calificación.'} Cambios temporales: se restablecen al recargar.</div><form id="grades" data-course="${id}"><div class="table-wrap"><table><thead><tr><th>Participante</th><th>Grupo</th><th>Calificación</th><th>Resultado actual</th></tr></thead><tbody>${records.filter(r=>r.c===id).map(r=>{const p=people.find(p=>p.id===r.p);return `<tr><td>${personCell(p)}</td><td>${p.group}</td><td>${c.eval?`<input class="grade" aria-label="Calificación de ${p.name}" name="grade-${p.id}" type="number" min="0" max="10" step="0.1" value="${r.g??''}">`:'No aplica'}</td><td>${badge(r)}</td></tr>`;}).join('')}</tbody></table></div>${c.eval?'<p><button class="btn primary" type="submit">Aplicar cambios de demostración</button></p>':''}</form>`);}
-function exportCSV(){const rows=[['Clave','Colaborador','Departamento','Grupo','Curso','Fecha','Calificación','Resultado'],...records.map(r=>{const p=people.find(p=>p.id===r.p),c=courses.find(c=>c.id===r.c);return [p.key,p.name,p.dept,p.group,c.name,c.date,c.eval?r.g??'Sin capturar':'No aplica',c.eval?(r.g===null?'Sin capturar':r.g>=6?'Aprobado':'No aprobado'):'Sin evaluación'];})];const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='ISYSA-demostracion.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-document.addEventListener('click',e=>{const p=e.target.closest('[data-person]'),c=e.target.closest('[data-course]'),t=e.target.closest('[data-profile-tab]'),v=e.target.closest('[data-view-doc]');if(p)profile(Number(p.dataset.person));if(c)openCourse(Number(c.dataset.course));if(t)profile(Number(t.dataset.id),t.dataset.profileTab);if(v){const d=documents.get(v.dataset.viewDoc);$('#pdf-preview').innerHTML=`<iframe class="doc-frame" title="Vista previa de constancia" src="${d.url}"></iframe>`;}if(e.target.closest('.close'))$('#detail').close();if(e.target.closest('#menu'))document.body.classList.toggle('nav-hidden');if(e.target.closest('#export'))exportCSV();});
-document.addEventListener('input',e=>{if(e.target.id==='people-search')filterPeople();if(e.target.id==='global-search'){if(route!=='colaboradores'){location.hash='colaboradores';}else{$('#people-search').value=e.target.value;filterPeople();}}});
-document.addEventListener('change',async e=>{if(['group-filter','dept-filter'].includes(e.target.id))filterPeople();if(e.target.dataset.pdf){const f=e.target.files[0];if(!f)return;const signature=new TextDecoder().decode(await f.slice(0,5).arrayBuffer());if(signature!=='%PDF-'){toast('Selecciona un archivo PDF válido.');return;}if(f.size>15*1024*1024){toast('El límite de la demostración es 15 MB.');return;}const k=e.target.dataset.pdf;const prior=documents.get(k);if(prior)URL.revokeObjectURL(prior.url);documents.set(k,{name:f.name,url:URL.createObjectURL(f)});profile(Number(e.target.dataset.id),'docs');toast('PDF adjunto temporalmente en este navegador.');}});
-document.addEventListener('submit',e=>{if(e.target.id!=='grades')return;e.preventDefault();if(!e.target.reportValidity())return;const id=Number(e.target.dataset.course);for(const r of records.filter(r=>r.c===id)){const raw=e.target.elements[`grade-${r.p}`].value;r.g=raw===''?null:Number(raw);}openCourse(id);toast('Cambios aplicados en la demostración.');});
-$('#detail').addEventListener('close',render);window.addEventListener('hashchange',render);render();
+const navigationIcons = {inicio: 'home', colaboradores: 'users', cursos: 'book', matriz: 'grid', catalogos: 'book', bitacora: 'file'};
+
+const $ = selector => document.querySelector(selector);
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[char]);
+const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const initials = value => value.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('');
+const formatDate = value => new Intl.DateTimeFormat('es-MX', {
+    day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
+}).format(new Date(value + 'T12:00:00Z'));
+const editionDates = course => course.date === course.end
+    ? formatDate(course.date) : `${formatDate(course.date)} al ${formatDate(course.end)}`;
+const apiUrl = document.body.dataset.api;
+const attendance = {sin_capturar: 'Sin capturar', asistio: 'Asistió', no_asistio: 'No asistió'};
+const pages = {inicio: 'Inicio', colaboradores: 'Colaboradores', cursos: 'Cursos', matriz: 'Matriz y reportes'};
+const adminPages = {catalogos: 'Catálogos', bitacora: 'Bitácora'};
+let user = null;
+let csrf = '';
+let route = 'inicio';
+let people = [];
+let courses = [];
+let catalog = [];
+let records = [];
+let auditRequest = 0;
+
+async function api(path, method = 'GET', payload) {
+    const headers = {Accept: 'application/json'};
+    let body = payload;
+    if (payload && !(payload instanceof FormData)) {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(payload);
+    }
+    if (method !== 'GET') headers['X-CSRF-TOKEN'] = csrf;
+
+    const response = await fetch(`${apiUrl}/${path}`, {method, body, headers, cache: 'no-store'});
+    if (response.status === 204) return;
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) return data;
+    if (response.status === 401 || response.status === 419) {
+        setSession(await api('session'));
+        if (user) await loadTraining();
+    }
+    const message = Object.values(data.errors ?? {}).flat()[0] ?? data.message;
+    const error = new Error(response.status >= 500 ? 'El servidor no pudo completar la operación.' :
+        message ?? 'No se pudo completar la operación.');
+    error.status = response.status;
+    throw error;
+}
+
+function setSession(session) {
+    ({user, csrf} = session);
+    $('#application').hidden = !user;
+    $('#login-screen').hidden = Boolean(user);
+    $('#login button').disabled = false;
+    $('#login-status').textContent = '';
+    if (!user) {
+        people = [];
+        courses = [];
+        catalog = [];
+        records = [];
+        $('#detail').close();
+        $('#detail-body').replaceChildren();
+        $('#main').replaceChildren();
+        $('#global-search').value = '';
+        return;
+    }
+    $('#account').textContent = initials(user.name);
+    $('#account').title = `${user.name} · ${user.role}`;
+    const navigation = user.role === 'coordinador' ? {...pages, ...adminPages} : pages;
+    $('nav').innerHTML = Object.entries(navigation).map(([id, label]) =>
+        `<a href="#${id}" data-nav="${id}">${icon(navigationIcons[id])}<span>${label}</span></a>`).join('');
+}
+
+async function loadTraining() {
+    const data = await api('training');
+    people = data.people;
+    catalog = data.catalog;
+    courses = data.courses;
+    records = data.records.map(row => ({...row, g: row.g === null ? null : Number(row.g)}));
+    render();
+}
+
+let toastTimer;
+function toast(message) {
+    if (user && $('#detail').open) {
+        $('#detail-status').textContent = message;
+        return;
+    }
+    const node = user ? $('#toast') : $('#login-status');
+    node.textContent = message;
+    if (!user) return;
+    node.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { node.style.display = 'none'; }, 5000);
+}
+
+function head(title, description, action = '') {
+    return `<div class="page-head"><div><p class="eyebrow">ISYSA / CAPACITACIÓN</p>
+        <h1>${title}</h1><p>${description}</p></div>${action}</div>`;
+}
+
+function table(headers, rows, empty) {
+    return `<div class="table-wrap"><table><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}
+        </tr></thead><tbody>${rows.join('') || `<tr><td colspan="${headers.length}" class="empty">${empty}</td></tr>`}
+        </tbody></table></div>`;
+}
+
+function badge(record, course) {
+    if (!course.eval) return '<span class="badge">No aplica</span>';
+    if (record.g === null) return '<span class="badge orange">Sin capturar</span>';
+    return `<span class="badge ${record.g >= 6 ? 'green' : 'red'}">${record.g} · ${record.g >= 6 ? 'Aprobado' : 'No aprobado'}</span>`;
+}
+
+function personCell(person) {
+    return `<div class="person"><span class="initials">${escapeHtml(initials(person.name))}</span>
+        <div><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.key)}</small></div></div>`;
+}
+
+function peopleTable(list) {
+    return table(['Colaborador', 'Departamento', 'Grupo', 'Perfil'], list.map(person =>
+        `<tr><td>${personCell(person)}</td><td>${escapeHtml(person.dept)}</td><td>${escapeHtml(person.group)}</td>
+            <td><button class="text-button" data-person="${person.id}">Ver perfil →</button></td></tr>`),
+    'No se encontraron colaboradores.');
+}
+
+function home() {
+    const evaluated = new Set(courses.filter(course => course.eval).map(course => course.id));
+    const stats = [
+        [people.length, 'Colaboradores'], [courses.length, 'Ediciones de cursos'],
+        [records.filter(row => row.g === null && evaluated.has(row.c)).length, 'Calificaciones pendientes'],
+        [records.filter(row => row.certificate_id).length, 'Constancias adjuntas'],
+    ];
+    return head('Capacitación', 'Consulta el historial y da seguimiento a los resultados.') +
+        `<div class="stats">${stats.map(([count, label]) => `<div class="stat"><div class="stat-top">${label}</div><strong>${count}</strong></div>`).join('')}</div>
+        <section class="panel"><div class="panel-title"><h2>Colaboradores</h2><a href="#colaboradores">Ver todos →</a></div>
+        ${peopleTable(people.slice(0, 3))}</section>`;
+}
+
+const option = (value, label) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
+
+function collaborators() {
+    const options = key => [...new Set(people.map(person => person[key]))].sort().map(value => option(value, value)).join('');
+    return head('Colaboradores', 'Busca por nombre o clave y consulta el historial de cada persona.') +
+        `<div class="toolbar"><input class="field" id="people-search" aria-label="Buscar en colaboradores" placeholder="Nombre o clave"
+        value="${escapeHtml($('#global-search').value)}">
+        <select id="group-filter" aria-label="Filtrar por grupo"><option value="">Todos los grupos</option>${options('group')}</select>
+        <select id="dept-filter" aria-label="Filtrar por departamento"><option value="">Todos los departamentos</option>${options('dept')}</select>
+        <span id="people-count" class="count"></span></div><section class="panel" id="people-table"></section>`;
+}
+
+function filterPeople() {
+    const query = normalize($('#people-search').value.trim());
+    const group = $('#group-filter').value;
+    const department = $('#dept-filter').value;
+    const filtered = people.filter(person => normalize(person.name + ' ' + person.key).includes(query) &&
+        (!group || person.group === group) && (!department || person.dept === department));
+    $('#people-table').innerHTML = peopleTable(filtered);
+    $('#people-count').textContent = `${filtered.length} colaboradores`;
+}
+
+function coursePage() {
+    return head('Cursos y ediciones', 'Abre una edición para registrar resultados.') +
+        `<div class="course-list">${courses.map(course => `<section class="panel course">
+        <p class="eyebrow">${course.eval ? 'CON EVALUACIÓN · MÍNIMO 6' : 'SIN EVALUACIÓN'}</p>
+        <h2>${escapeHtml(course.name)}</h2><p>${editionDates(course)}</p><p>${escapeHtml(course.instructor)}</p>
+        <div class="course-bottom"><span class="count">${records.filter(row => row.c === course.id).length} participantes</span>
+        <button class="btn" data-course="${course.id}">Abrir edición →</button></div></section>`).join('') ||
+        '<p class="notice">Aún no hay ediciones registradas.</p>'}</div>`;
+}
+
+function matrix() {
+    const byPersonCourse = new Map(records.map(row => [`${row.p}-${row.c}`, row]));
+    const columns = ['Colaborador', ...courses.map(course => `${escapeHtml(course.name)}<br><small>${editionDates(course)}</small>`)];
+    const rows = people.map(person => `<tr><td><button class="text-button" data-person="${person.id}">${escapeHtml(person.name)}</button></td>
+        ${courses.map(course => {
+            const row = byPersonCourse.get(`${person.id}-${course.id}`);
+            return `<td>${row ? badge(row, course) : '<span class="badge">Sin registro</span>'}</td>`;
+        }).join('')}</tr>`);
+    return head('Matriz de capacitación', 'Consulta los resultados por colaborador y edición.',
+        '<button class="btn" id="export">Exportar CSV</button>') +
+        `<section class="panel">${table(columns, rows, 'Aún no hay colaboradores registrados.')}</section>`;
+}
+
+function openDialog(markup) {
+    $('#detail-status').textContent = '';
+    $('#detail-body').innerHTML = markup;
+    if (!$('#detail').open) $('#detail').showModal();
+}
+
+function profile(id, tab = 'courses') {
+    const person = people.find(entry => entry.id === id);
+    const rows = records.filter(row => row.p === id);
+    const tabs = [['courses', 'Capacitaciones'], ['docs', 'Constancias']].map(([key, label]) =>
+        `<button class="${key === tab ? 'active' : ''}" data-profile-tab="${key}" data-id="${id}">${label}</button>`).join('');
+    const metadata = [['Clave', person.key], ['Departamento', person.dept], ['Grupo', person.group], ['Puesto', person.role]]
+        .map(([label, value]) => `<div><span>${label}</span>${escapeHtml(value)}</div>`).join('');
+    const content = tab === 'courses'
+        ? table(['Curso', 'Fecha', 'Asistencia', 'Resultado'], rows.map(row => {
+            const course = courses.find(entry => entry.id === row.c);
+            return `<tr><td>${escapeHtml(course.name)}</td><td>${editionDates(course)}</td><td>${attendance[row.attendance]}</td><td>${badge(row, course)}</td></tr>`;
+        }), 'Sin participaciones registradas.')
+        : rows.map(row => {
+            const course = courses.find(entry => entry.id === row.c);
+            return `<div class="task"><div><strong>${escapeHtml(course.name)}</strong>
+                <small>${editionDates(course)} · ${escapeHtml(row.certificate_name ?? 'Sin archivo adjunto')}</small></div>
+                ${row.certificate_id ? `<a class="btn" target="_blank" rel="noopener" href="${escapeHtml(apiUrl)}/certificates/${row.certificate_id}">Ver PDF</a>` : ''}
+                <label class="btn">${row.certificate_id ? 'Reemplazar' : 'Adjuntar PDF'}
+                <input class="file-control" type="file" accept="application/pdf,.pdf" data-pdf="${row.id}" data-person-id="${id}"></label></div>`;
+        }).join('') || '<p class="notice">Sin participaciones registradas.</p>';
+    openDialog(`<p class="eyebrow">PERFIL DEL COLABORADOR</p><h1>${escapeHtml(person.name)}</h1>
+        <div class="profile-meta">${metadata}</div><div class="tabs">${tabs}</div>${content}`);
+}
+
+function openCourse(id) {
+    const course = courses.find(entry => entry.id === id);
+    const rows = records.filter(row => row.c === id);
+    const fields = rows.map(row => {
+        const person = people.find(entry => entry.id === row.p);
+        const name = escapeHtml(person.name);
+        const grade = course.eval ? `<input class="grade" aria-label="Calificación de ${name}"
+            name="grade-${row.id}" type="number" min="0" max="10" step="0.1" value="${row.g ?? ''}">` : 'No aplica';
+        const options = Object.entries(attendance).map(([key, label]) =>
+            `<option value="${key}" ${row.attendance === key ? 'selected' : ''}>${label}</option>`).join('');
+        return `<tr><td>${personCell(person)}</td><td><select name="attendance-${row.id}" aria-label="Asistencia de ${name}">${options}</select></td>
+            <td>${grade}</td><td>${badge(row, course)}</td></tr>`;
+    });
+    openDialog(`<p class="eyebrow">EDICIÓN DE CURSO</p><h1>${escapeHtml(course.name)}</h1>
+        <p>${editionDates(course)} ${escapeHtml(course.instructor ?? '')}</p>
+        <div class="notice">${course.eval ? 'Calificaciones de 0 a 10. Se aprueba desde 6. Deja el campo vacío si falta capturar la nota.' : 'Captura la asistencia de esta edición.'}</div>
+        <form id="grades" data-edition="${id}">
+        ${table(['Participante', 'Asistencia', 'Calificación', 'Resultado'], fields, 'Aún no hay participantes.')}
+        ${rows.length ? '<p><button class="btn primary" type="submit">Guardar resultados</button></p>' : ''}</form>`);
+}
+
+function catalogPage() {
+    const field = (name, label, attributes = 'required') => `<label>${label}<input class="field" name="${name}" ${attributes}></label>`;
+    const select = (name, label, options) => `<label>${label}<select name="${name}" required>
+        <option value="">Selecciona una opción</option>${options}</select></label>`;
+    const evaluation = select('requires_evaluation', 'Requiere evaluación', option('1', 'Sí') + option('0', 'No'));
+    const form = (type, title, fields) => `<section class="panel course"><h2>${title}</h2>
+        <form class="catalog-form" data-catalog="${type}">${fields}<button class="btn primary" type="submit">Guardar</button></form></section>`;
+    return head('Catálogos', 'Registra colaboradores, cursos, ediciones y participaciones.') + `<div class="course-list">
+        ${form('employees', 'Nuevo colaborador',
+            field('employee_key', 'Clave', 'required maxlength="40"') + field('name', 'Nombre', 'required maxlength="200"') +
+            field('department', 'Departamento', 'required maxlength="160"') + field('job_title', 'Puesto', 'required maxlength="200"') +
+            select('staff_group', 'Grupo', option('Confianza', 'Confianza') + option('Sindicato', 'Sindicato')) +
+            field('curp', 'CURP', 'required minlength="18" maxlength="18"'))}
+        ${form('courses', 'Nuevo curso', field('name', 'Nombre', 'required maxlength="255"') + evaluation)}
+        ${form('editions', 'Nueva edición',
+            select('course_id', 'Curso', catalog.map(course => option(course.id, course.name)).join('')) +
+            field('start_date', 'Fecha inicial', 'required type="date"') + field('end_date', 'Fecha final', 'required type="date"') +
+            field('instructor', 'Instructor', 'maxlength="200"') +
+            field('duration_hours', 'Horas', 'type="number" min="0.01" step="0.01" max="99999.99"') + evaluation)}
+        ${form('participations', 'Nueva participación',
+            select('employee_id', 'Colaborador', people.map(person => option(person.id, person.name + ' · ' + person.key)).join('')) +
+            select('edition_id', 'Edición', courses.map(course => option(course.id, course.name + ' · ' + editionDates(course))).join('')))}
+        </div>`;
+}
+
+async function loadAudit(page = 1) {
+    const request = ++auditRequest;
+    try {
+        const result = await api(`audit?page=${page}`);
+        if (route !== 'bitacora' || request !== auditRequest || !user) return;
+        const rows = result.data.map(row => `<tr><td>${escapeHtml(row.created_at)}</td><td>${escapeHtml(row.user)}</td>
+            <td>${escapeHtml(row.action)}</td><td>${escapeHtml(row.entity_type)} · ${row.entity_id}</td></tr>`);
+        $('#audit').innerHTML = table(['Fecha', 'Cuenta', 'Operación', 'Registro'], rows, 'Aún no hay eventos.') +
+            `<div class="panel-title"><button class="btn" data-audit-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>Anterior</button>
+            <span>Página ${result.current_page} de ${result.last_page}</span>
+            <button class="btn" data-audit-page="${page + 1}" ${page >= result.last_page ? 'disabled' : ''}>Siguiente</button></div>`;
+    } catch (error) {
+        if (route === 'bitacora' && user && request === auditRequest) $('#audit').textContent = error.message;
+    }
+}
+
+function render() {
+    if (!user) return;
+    const screens = {inicio: home, colaboradores: collaborators, cursos: coursePage, matriz: matrix};
+    if (user.role === 'coordinador') {
+        screens.catalogos = catalogPage;
+        screens.bitacora = () => head('Bitácora', 'Consulta las altas y los cambios de resultados y constancias.') +
+            '<section class="panel" id="audit">Cargando bitácora…</section>';
+    }
+    const hash = location.hash.slice(1);
+    route = Object.hasOwn(screens, hash) ? hash : 'inicio';
+    $('#crumb').textContent = pages[route] ?? adminPages[route];
+    for (const link of document.querySelectorAll('[data-nav]')) {
+        link.classList.toggle('active', link.dataset.nav === route);
+        if (link.dataset.nav === route) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+    }
+    $('#main').innerHTML = screens[route]();
+    if (route === 'colaboradores') filterPeople();
+    if (route === 'bitacora') void loadAudit();
+}
+
+function exportCSV() {
+    const peopleById = new Map(people.map(person => [person.id, person]));
+    const coursesById = new Map(courses.map(course => [course.id, course]));
+    const rows = [['Clave', 'Colaborador', 'Departamento histórico', 'Grupo histórico', 'Curso', 'Fecha inicial', 'Asistencia', 'Calificación', 'Resultado']];
+    for (const row of records) {
+        const person = peopleById.get(row.p);
+        const course = coursesById.get(row.c);
+        const result = !course.eval ? 'No aplica' : row.g === null ? 'Sin capturar' : row.g >= 6 ? 'Aprobado' : 'No aprobado';
+        rows.push([person.key, person.name, row.dept ?? '', row.group ?? '', course.name, course.date, attendance[row.attendance], row.g ?? '', result]);
+    }
+    const csv = '\ufeff' + rows.map(row => row.map(value => {
+        const text = String(value);
+        const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(text) ? "'" + text : text;
+        return '"' + safe.replaceAll('"', '""') + '"';
+    }).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8;'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'ISYSA-capacitacion.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+$('#login').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target;
+    event.submitter.disabled = true;
+    try {
+        setSession(await api('login', 'POST', Object.fromEntries(new FormData(form))));
+        form.reset();
+        await loadTraining();
+    } catch (error) {
+        toast(error.message);
+    } finally {
+        event.submitter.disabled = false;
+    }
+});
+
+$('#logout').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+        setSession(await api('logout', 'POST'));
+    } catch (error) {
+        toast(error.message);
+    } finally {
+        button.disabled = false;
+    }
+});
+
+document.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const {person, course, profileTab, id, auditPage} = button.dataset;
+    if (person) profile(Number(person));
+    if (course) openCourse(Number(course));
+    if (profileTab) profile(Number(id), profileTab);
+    if (auditPage) void loadAudit(Number(auditPage));
+    if (button.matches('.close')) $('#detail').close();
+    if (button.id === 'menu') document.body.classList.toggle('nav-hidden');
+    if (button.id === 'export') exportCSV();
+});
+
+document.addEventListener('input', event => {
+    if (event.target.id === 'people-search') filterPeople();
+    if (event.target.id !== 'global-search') return;
+    if (route !== 'colaboradores') {
+        location.hash = 'colaboradores';
+        return;
+    }
+    $('#people-search').value = event.target.value;
+    filterPeople();
+});
+
+document.addEventListener('change', async event => {
+    const input = event.target;
+    if (['group-filter', 'dept-filter'].includes(input.id)) filterPeople();
+    if (!input.dataset.pdf || !input.files[0]) return;
+    const file = input.files[0];
+    if (file.size > 15 * 1024 * 1024) {
+        input.value = '';
+        toast('La constancia debe pesar como máximo 15 MB.');
+        return;
+    }
+    input.disabled = true;
+    const body = new FormData();
+    body.append('pdf', file);
+    try {
+        await api(`participations/${input.dataset.pdf}/certificate`, 'POST', body);
+        await loadTraining();
+        if (input.isConnected && $('#detail').open) profile(Number(input.dataset.personId), 'docs');
+        toast('Constancia guardada.');
+    } catch (error) {
+        toast(error.message);
+    } finally {
+        input.value = '';
+        input.disabled = false;
+    }
+});
+
+document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (form.id !== 'grades' && !form.dataset.catalog) return;
+    event.preventDefault();
+    const button = event.submitter;
+    button.disabled = true;
+    const edition = Number(form.dataset.edition);
+    try {
+        if (form.dataset.catalog) {
+            await api(`catalog/${form.dataset.catalog}`, 'POST', Object.fromEntries(new FormData(form)));
+        } else {
+            const results = records.filter(row => row.c === edition).map(row => {
+                const raw = form.elements[`grade-${row.id}`]?.value;
+                return {id: row.id, grade: raw ? Number(raw) : null, previous_grade: row.g,
+                    attendance: form.elements[`attendance-${row.id}`].value, previous_attendance: row.attendance};
+            }).filter(row => row.grade !== row.previous_grade || row.attendance !== row.previous_attendance);
+            if (!results.length) {
+                toast('No hay cambios para guardar.');
+                return;
+            }
+            await api(`editions/${edition}/results`, 'PUT', {results});
+        }
+        await loadTraining();
+        if (edition && form.isConnected && $('#detail').open) openCourse(edition);
+        toast('Cambios guardados.');
+    } catch (error) {
+        if (error.status === 409 && edition) {
+            try {
+                await loadTraining();
+                if (form.isConnected && $('#detail').open) openCourse(edition);
+            } catch (refreshError) {
+                toast(refreshError.message);
+                return;
+            }
+        }
+        toast(error.message);
+    } finally {
+        button.disabled = false;
+    }
+});
+
+$('#detail').addEventListener('close', () => $('#detail-body').replaceChildren());
+window.addEventListener('hashchange', render);
+api('session').then(async session => {
+    setSession(session);
+    if (user) await loadTraining();
+}).catch(error => toast(error.message));

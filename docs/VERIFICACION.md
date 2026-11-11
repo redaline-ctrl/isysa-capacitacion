@@ -8,3 +8,13 @@
 - PHP/Laravel/MySQL: no instalados ni ejecutados en esta entrega. Esquema SQL propuesto sin aplicar; no se afirma que el backend esté listo.
 - Revisión manual recomendada en Laragon: búsqueda sin acentos, filtros, perfiles, captura de vacío/0/5.9/6/10, rechazo de notas fuera de rango, PDF temporal, descarga CSV, móvil y navegación por teclado.
 - Sin despliegue de la aplicación. Código preparado para el repositorio privado redaline-ctrl/isysa-capacitacion. Datos ficticios en la interfaz.
+
+## Backend en Laragon
+
+- Entorno probado con Apache 2.4, PHP 8.3, Laravel 13 y MySQL 8.4. Se aplicó el esquema en una base aislada con datos ficticios.
+- Las rutas de inicio, recursos estáticos y sesión respondieron bajo `/ISYSA-Capacitacion/public/` y con un host cuyo directorio raíz era `public/`. El acceso HTTP directo a la configuración, el esquema y el almacenamiento privado fue rechazado.
+- Se comprobó inicio y cierre de sesión, rechazo de solicitudes sin token CSRF, rechazo de credenciales incorrectas y permisos distintos para coordinación y captura.
+- Se registraron colaborador, curso, ediciones y participaciones. Se rechazó una participación duplicada.
+- Se guardó asistencia, calificación cero, calificación aprobatoria y calificación vacía. Se rechazaron notas fuera de rango, con exceso de decimales y en ediciones sin evaluación. Un cambio con valores desactualizados devolvió un conflicto.
+- Se rechazó un archivo con extensión PDF y contenido de texto. Se comprobó la descarga autenticada, la repetición de una carga, la sustitución y el acceso al archivo anterior desde coordinación. Los cambios quedaron registrados en la bitácora.
+- Se comprobó la sintaxis de PHP y JavaScript. Las pruebas del backend se ejecutaron por HTTP con Apache de Laragon.

@@ -2,6 +2,8 @@
 .env.*
 !.env.example
 /vendor/
+/bootstrap/cache/*
+!/bootstrap/cache/.gitignore
 /node_modules/
 /storage/*
 !/storage/private/

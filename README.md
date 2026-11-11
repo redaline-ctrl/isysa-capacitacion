@@ -1,54 +1,51 @@
 # ISYSA Capacitación
 
-Sistema interno de seguimiento de capacitaciones para el coordinador de RH y practicantes. Primera entrega: prototipo navegable, analizador de los reportes reales y propuesta de base de datos.
+Aplicación interna de RH para consultar colaboradores, registrar capacitaciones y resguardar constancias. Laravel y MySQL guardan los cambios en una base central.
 
-## Estado real
+- **Coordinación** puede dar de alta colaboradores, cursos, ediciones y participaciones, capturar resultados, adjuntar constancias y consultar la bitácora.
+- **Captura** puede consultar el historial y la matriz, registrar calificaciones y asistencia, y adjuntar o reemplazar constancias de las participaciones registradas.
+- Las calificaciones van de 0 a 10 con hasta un decimal. La nota de aprobación es 6. El campo vacío conserva el estado «Sin capturar».
 
-**No es todavía el sistema de producción.** La interfaz usa cuatro personas ficticias y cambios temporales en memoria. Tiene navegación, búsqueda por nombre/clave, filtros de grupo/departamento, perfiles, consulta de ediciones, calificaciones 0–10, visualización temporal de PDF y exportación CSV. No hay login, backend, almacenamiento persistente, sincronización ni importación web. El logo oficial está pendiente de incorporar: el encabezado contiene una marca tipográfica provisional.
+## Instalación en Laragon
 
-El analizador Python sí lee los formatos entregados, verifica encabezados y cruza CURP. No guarda en MySQL ni altera los Excel. La propuesta SQL no ha sido aplicada ni verificada con un servidor MySQL.
+1. Coloca el proyecto en `C:\laragon\www\ISYSA-Capacitacion`. Inicia Apache y MySQL desde Laragon. Usa PHP 8.3 o posterior con las extensiones requeridas por Composer.
+2. Desde la carpeta del proyecto, en la terminal de Laragon con PowerShell, ejecuta:
 
-## Abrir en Laragon (Windows)
+   ```powershell
+   composer install
+   Copy-Item .env.example .env
+   php artisan key:generate
+   php artisan isysa:prepare
+   ```
 
-1. Copiar esta carpeta a `C:\laragon\www\ISYSA-Capacitacion`.
-2. Iniciar Apache en Laragon.
-3. Abrir `http://localhost/ISYSA-Capacitacion/public/` para probar la propuesta visual. También se puede abrir `public/index.html` directamente.
-4. En VS Code: Archivo → Abrir carpeta → seleccionar `C:\laragon\www\ISYSA-Capacitacion`.
-5. En Codex: agregar esa carpeta desde la sección **Proyectos**. La carpeta de este entorno cloud no está registrada como proyecto local de Windows.
+   Conserva el `.env` y su clave en instalaciones existentes. Configura en ese archivo el usuario, contraseña y puerto de MySQL y la URL que vayas a usar. El ejemplo usa la cuenta `root` de una instalación local de Laragon. Para la operación en red, asigna una cuenta MySQL dedicada con permisos sobre esta base y usa HTTPS con `SESSION_SECURE_COOKIE=true`.
 
-No hace falta importar SQL para ver el prototipo. Para la aplicación final, configurar el servidor web con raíz en `public/`; los documentos privados deben quedar fuera de esa raíz.
+3. Crea la base e importa el esquema una sola vez en una base vacía. Estos comandos usan `root` para la instalación. Añade `-p` si tu servidor pide contraseña.
 
-## Tecnología prevista
+   ```powershell
+   mysql --user=root --execute="CREATE DATABASE IF NOT EXISTS isysa_capacitacion CHARACTER SET utf8mb4"
+   mysql --user=root --database=isysa_capacitacion --execute="source database/schema.sql"
+   php artisan isysa:user coordinacion@example.com coordinador
+   ```
 
-Backend PHP 8.2+ con Laravel y MySQL/MariaDB para aprovechar Laragon; instalación del framework pendiente de confirmar versiones locales. Frontend servido localmente, con recursos incluidos y sin depender de CDN. Una sola base central en la red interna para ambos equipos. No requiere internet durante la operación; sí requiere que el servidor y la red interna estén encendidos. No se ha implementado trabajo aislado con sincronización posterior.
+   Cambia el correo de ejemplo por el de la primera cuenta. El comando solicita nombre y contraseña. Para una cuenta de captura, usa el argumento `capturista`.
 
-## Analizar reportes (opcional, requiere Python)
+4. Configura el host de Apache para que su `DocumentRoot` sea `C:/laragon/www/ISYSA-Capacitacion/public` y habilita `mod_rewrite` y `AllowOverride All` para esa ruta. Ajusta `APP_URL` a la dirección del host. Para una prueba local con la configuración estándar de Apache de Laragon, abre [la aplicación en localhost](http://localhost/ISYSA-Capacitacion/public/).
+5. Inicia sesión. En **Catálogos**, crea el colaborador y el curso, registra una edición y agrega la participación. Captura resultados en **Cursos** y adjunta el PDF desde **Colaboradores → Ver perfil → Constancias**. El límite por PDF es 15 MB. PHP necesita `upload_max_filesize` de al menos 15 MB y `post_max_size` mayor que ese límite.
 
-Instalar las dependencias de `requirements-analysis.txt`. Ejecutar desde la raíz:
+## Analizar reportes SIRCE
+
+La carga y confirmación desde la aplicación quedan pendientes. El analizador local revisa encabezados y cruza identidades por CURP. Genera un reporte sin escribir en MySQL ni modificar los Excel.
 
 ```powershell
+pip install -r requirements-analysis.txt
 python scripts/analyze_sirce.py --colaboradores "ruta\Base de datos colaboradores.xlsx" --confianza "ruta\ISYSA PLANTA CONFIANZA 2026-2027 (1).xls" --sindicato "ruta\ISYSA PLANTA SINDICATO 2026-2027 (1).xls" --output "storage/private/revision"
 ```
 
-Genera `resumen.json` y `revision.xlsx` con procedencia y observaciones. Por defecto las filas sin identidad quedan pendientes. Para explorar la hipótesis de que pertenecen al trabajador anterior, añadir `--simular-continuidad`. Esto no confirma la identidad: RH debe validarla antes de cualquier importación. Los resultados contienen datos personales y no deben colocarse en `public/` ni subirse a GitHub.
+Las filas sin identidad quedan pendientes. La opción `--simular-continuidad` permite explorar si corresponden al trabajador anterior. RH debe validar esa hipótesis antes de importar.
 
-## GitHub
+## GitHub y datos privados
 
-Repositorio privado: https://github.com/redaline-ctrl/isysa-capacitacion. Para trabajar en Windows, clonar el repositorio dentro de C:\laragon\www y agregar su carpeta a Proyectos de Codex. Nunca versionar colaboradores, constancias, credenciales, respaldos ni reportes de análisis.
+El remoto privado es [redaline-ctrl/isysa-capacitacion](https://github.com/redaline-ctrl/isysa-capacitacion). Los archivos de configuración local, las constancias, los reportes con datos personales y las dependencias instaladas se excluyen del control de versiones. Los respaldos de la aplicación deben cubrir MySQL y `storage/private/certificates`.
 
-```powershell
-cd C:\laragon\www
-git clone https://github.com/redaline-ctrl/isysa-capacitacion.git ISYSA-Capacitacion
-```
-
-Si ya existe una carpeta con ese nombre, conservarla y clonar en otra ubicación para evitar sobrescribir cambios. Git solicitará autenticación mediante el navegador o el gestor de credenciales de Windows; no pegar tokens en el chat.
-
-## Siguientes entregas
-
-1. Validar pantallas y formato real de las constancias digitales; incorporar logo oficial.
-2. Instalar backend y acceso por cuentas con roles coordinador/capturista.
-3. Importación revisable y transaccional desde SIRCE, sin duplicados ni sobreescritura de resultados.
-4. Guardado de calificaciones, PDF privados con acceso autorizado y bitácora.
-5. Reportes XLSX, filtros por periodo y configuración en red con respaldo y recuperación comprobada.
-
-Ver `docs/ALCANCE.md` y `docs/VERIFICACION.md`.
+Consulta [las reglas de capacitación](docs/ALCANCE.md) y [las verificaciones](docs/VERIFICACION.md).

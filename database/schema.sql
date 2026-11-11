@@ -1,4 +1,4 @@
--- Propuesta inicial para MySQL 8 / MariaDB 10.6+. No aplicada todavía.
+-- Esquema inicial para una base vacía en MySQL 8.
 -- Todas las tablas operativas deben utilizar InnoDB y utf8mb4.
 CREATE TABLE users (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -24,7 +24,7 @@ CREATE TABLE employees (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE courses (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
- name VARCHAR(255) NOT NULL,
+ name VARCHAR(255) NOT NULL UNIQUE,
  requires_evaluation BOOLEAN NOT NULL,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -117,5 +117,4 @@ CREATE TABLE audit_events (
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  FOREIGN KEY(user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
--- Reglas entre tablas (p. ej. calificación NULL en edición sin evaluación)
--- se validarán en el servicio transaccional del backend y sus pruebas.
+-- El backend valida que una edición sin evaluación tenga calificación NULL.
