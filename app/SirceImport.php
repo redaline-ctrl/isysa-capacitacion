@@ -1,0 +1,342 @@
+<?php
+
+namespace App;
+
+use Illuminate\Support\Facades\DB;
+
+final class SirceImport
+{
+    private const CURP = '/\A[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[A-Z0-9][0-9]\z/';
+
+    public function locked(callable $operation): mixed
+    {
+        $lock = 'sirce:'.substr(hash('sha256', DB::connection()->getDatabaseName()), 0, 48);
+        $result = DB::selectOne('SELECT GET_LOCK(?, 5) AS acquired', [$lock], false);
+        abort_unless((int) $result->acquired === 1, 409, 'Hay otra importación en curso. Intenta de nuevo.');
+        try {
+            return DB::transaction($operation);
+        } finally {
+            DB::selectOne('SELECT RELEASE_LOCK(?)', [$lock], false);
+        }
+    }
+
+    public function sessionKey(array $values): string
+    {
+        return hash('sha256', $this->json([
+            $values['Curso'], $values['Inicio_ISO'], $values['Fin_ISO'], $values['Instructor'], $values['Grupo_archivo'],
+        ]));
+    }
+
+    public function review(int $id): array
+    {
+        $batch = DB::table('import_batches')->where('id', $id)->first(['id', 'status', 'created_at', 'confirmed_at']);
+        abort_unless($batch && in_array($batch->status, ['revision', 'confirmado'], true), 404);
+        $rows = DB::table('import_rows')->where('batch_id', $id)->orderBy('excel_row')
+            ->get(['id', 'raw_data', 'review_status']);
+        $metadata = json_decode($rows->first()->raw_data, true, flags: JSON_THROW_ON_ERROR);
+        $review = (array) $batch + ['sources' => $metadata['sources']];
+        if ($batch->status === 'confirmado') {
+            $excluded = $rows->skip(1)->whereIn('review_status', ['ignorado', 'conflicto'])->map(function ($row) {
+                $source = json_decode($row->raw_data, true, flags: JSON_THROW_ON_ERROR);
+                $values = $source['values'];
+                return [
+                    'source' => $source['source'], 'row' => $source['row'], 'curp' => $values['CURP'],
+                    'label' => $values['Curso_original'] ?? $values['Nombre'],
+                    'status' => $row->review_status,
+                ];
+            })->values()->all();
+            return $review + ['summary' => $metadata['summary'], 'excluded' => $excluded];
+        }
+        $stored = $rows->skip(1)->mapWithKeys(
+            fn ($row) => [$row->id => json_decode($row->raw_data, true, flags: JSON_THROW_ON_ERROR)]
+        );
+
+        $employees = DB::table('employees')->orderBy('id')
+            ->get(['id', 'curp', 'employee_key', 'name', 'department', 'staff_group', 'job_title', 'active']);
+        $identities = [];
+        foreach ($employees->where('active', true) as $employee) {
+            $identities[strtoupper($employee->curp)] = ['name' => $employee->name, 'group' => $employee->staff_group];
+        }
+        $base = $this->reviewEmployees($stored->where('source', 'employees')->all(), $employees);
+        foreach ($base as $employee) {
+            if ($employee['state'] === 'new') {
+                $values = $employee['values'];
+                $identities[$values['CURP']] = ['name' => $values['Nombre'], 'group' => $this->group($values['Grupo'])];
+            }
+        }
+
+        $courses = DB::table('courses')->orderBy('name')->orderBy('id')->get(['id', 'name']);
+        $courseIds = $courses->mapWithKeys(fn ($course) => [$this->nameKey($course->name) => $course->id])->all();
+        $aliases = DB::table('course_aliases')->get(['source_name', 'course_id'])
+            ->mapWithKeys(fn ($alias) => [$this->nameKey($alias->source_name) => $alias->course_id])->all();
+        $editions = DB::table('course_editions')->orderByDesc('start_date')->orderBy('id')
+            ->get(['id', 'course_id', 'start_date', 'end_date', 'instructor', 'requires_evaluation']);
+        $existing = DB::table('participations as p')->join('employees as e', 'e.id', '=', 'p.employee_id')
+            ->where('e.active', true)->orderBy('p.edition_id')->orderBy('e.curp')->get(['p.edition_id', 'e.curp'])
+            ->groupBy('edition_id')->map(fn ($rows) => $rows->pluck('curp')->map(fn ($curp) => strtoupper($curp))->all())->all();
+        $trainingRows = $stored->where('source', '!=', 'employees')->all();
+        $prior = $this->priorEditions(array_unique(array_column($trainingRows, 'session_key')));
+        $sessions = [];
+        $training = [];
+        $seen = [];
+        foreach ($trainingRows as $rowId => $row) {
+            $values = $row['values'];
+            $session = $row['session_key'];
+            $curp = $values['CURP'];
+            $known = $identities[$curp] ?? null;
+            $issues = $this->trainingIssues($values, $known);
+            $usable = $issues === [];
+            if ($usable && $curp === '') {
+                $issues[] = 'Identidad pendiente';
+            }
+            if ($usable && $known && strtoupper($known['group']) !== $values['Grupo_archivo']) {
+                $issues[] = 'Grupo distinto al padrón';
+            }
+            if ($usable && $known && $this->nameKey($known['name']) !== $values['Nombre_SIRCE']) {
+                $issues[] = 'Nombre distinto al padrón para esta CURP';
+            }
+            if ($usable && $known) {
+                $duplicateKey = $session.':'.$curp;
+                if (isset($seen[$duplicateKey])) {
+                    $issues[] = 'Participación repetida en los archivos';
+                }
+                $seen[$duplicateKey] = true;
+            }
+            if ($values['Instructor'] === '') {
+                $issues[] = 'Instructor sin dato';
+            }
+            if ($usable && !isset($sessions[$session])) {
+                $sessions[$session] = [
+                    'name' => $values['Curso'], 'start' => $values['Inicio_ISO'], 'end' => $values['Fin_ISO'],
+                    'instructor' => $values['Instructor'], 'group' => $values['Grupo_archivo'],
+                    'course_id' => $aliases[$values['Curso']] ?? $courseIds[$values['Curso']] ?? null,
+                    'prior_edition' => $prior[$session] ?? null,
+                ];
+            }
+            $training[] = $row + [
+                'id' => $rowId, 'issues' => $issues, 'usable' => $usable,
+                'selected' => $usable && $known && !array_diff($issues, ['Instructor sin dato']),
+            ];
+        }
+
+        $review += [
+            'employees' => $base, 'training' => $training, 'identities' => $identities, 'sessions' => $sessions,
+            'courses' => $courses->all(), 'editions' => $editions->all(), 'existing' => $existing,
+        ];
+        $review['revision'] = hash('sha256', $this->json($review));
+        return $review;
+    }
+
+    private function reviewEmployees(array $rows, $employees): array
+    {
+        $byCurp = $employees->keyBy(fn ($employee) => strtoupper($employee->curp));
+        $byKey = $employees->keyBy(fn ($employee) => $this->nameKey($employee->employee_key));
+        $values = array_column($rows, 'values');
+        $curpCounts = array_count_values(array_column($values, 'CURP'));
+        $keyCounts = array_count_values(array_column($values, 'Clave'));
+        $review = [];
+        foreach ($rows as $id => $row) {
+            $value = $row['values'];
+            $curp = $value['CURP'];
+            $key = $value['Clave'];
+            $person = $byCurp->get($curp);
+            $byEmployeeKey = $byKey->get($key);
+            $issues = [];
+            if (!preg_match(self::CURP, $curp)) {
+                $issues[] = 'CURP vacía o con formato inválido';
+            }
+            if ($curpCounts[$curp] > 1 || $keyCounts[$key] > 1) {
+                $issues[] = 'Clave o CURP repetida en el padrón';
+            }
+            foreach (['Clave' => 40, 'Nombre' => 200, 'Departamento' => 160, 'Puesto' => 200] as $field => $max) {
+                if ($value[$field] === '' || mb_strlen($value[$field]) > $max) {
+                    $issues[] = $field.' vacío o demasiado largo';
+                }
+            }
+            if (!in_array($value['Grupo'], ['CONFIANZA', 'SINDICATO'], true)) {
+                $issues[] = 'Grupo inválido';
+            }
+            if (($byEmployeeKey && $byEmployeeKey->id !== $person?->id) || ($person && !$byEmployeeKey)) {
+                $issues[] = 'La clave y la CURP discrepan con los registros actuales';
+            }
+            $state = $issues ? 'conflict' : ($person ? 'existing' : 'new');
+            if ($person && (
+                $this->nameKey($person->name) !== $value['Nombre'] ||
+                $this->nameKey($person->department) !== $value['Departamento'] ||
+                $this->nameKey($person->staff_group) !== $value['Grupo'] ||
+                $this->nameKey($person->job_title) !== $value['Puesto']
+            )) {
+                $issues[] = 'Datos distintos. Se conserva el padrón actual';
+            }
+            if ($person && !$person->active) {
+                $issues[] = 'Colaborador inactivo';
+            }
+            $review[] = $row + ['id' => $id, 'state' => $state, 'issues' => $issues];
+        }
+        return $review;
+    }
+
+    private function trainingIssues(array $values, ?array $known): array
+    {
+        $issues = [];
+        if ($values['Inicio_invalida'] || $values['Fin_invalida'] || $values['Orden_fechas_invalido']) {
+            $issues[] = 'Fechas inválidas';
+        }
+        if ($values['Curso'] === '') {
+            $issues[] = 'Curso vacío';
+        }
+        if (mb_strlen($values['Curso']) > 255 || mb_strlen($values['Instructor']) > 200) {
+            $issues[] = 'Curso o instructor demasiado largo';
+        }
+        $curp = $values['CURP'];
+        if (($curp === '') !== ($values['Nombre_SIRCE'] === '')) {
+            $issues[] = 'Nombre o CURP incompletos';
+        }
+        if ($curp !== '' && !preg_match(self::CURP, $curp)) {
+            $issues[] = 'CURP con formato inválido';
+        } elseif ($curp !== '' && !$known) {
+            $issues[] = 'CURP sin colaborador activo';
+        }
+        return $issues;
+    }
+
+    private function priorEditions(array $keys): array
+    {
+        $prior = [];
+        foreach (array_chunk($keys, 500) as $chunk) {
+            $matches = DB::table('import_rows as r')
+                ->join('import_batches as b', 'b.id', '=', 'r.batch_id')
+                ->join('participations as p', 'p.id', '=', 'r.participation_id')
+                ->where('b.status', 'confirmado')->whereIn('r.raw_data->session_key', $chunk)
+                ->select('p.edition_id')->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(r.raw_data, '$.session_key')) AS session_key")
+                ->distinct()->get();
+            foreach ($matches->groupBy('session_key') as $key => $rows) {
+                $prior[$key] = $rows->count() === 1 ? $rows->first()->edition_id : null;
+            }
+        }
+        return $prior;
+    }
+
+    public function confirm(int $batch, array $decisions, int $user): array
+    {
+        $review = $this->review($batch);
+        if ($review['status'] === 'confirmado') {
+            return $review['summary'];
+        }
+        abort_unless(hash_equals($review['revision'], $decisions['revision']), 409, 'Los datos cambiaron. Vuelve a abrir el lote y revisa las coincidencias.');
+        $byId = array_column($review['training'], null, 'id');
+        $chosen = [];
+        foreach ($decisions['rows'] as $id) {
+            $row = $byId[$id] ?? null;
+            abort_unless($row && $row['usable'], 422, 'Hay filas seleccionadas que requieren corregir el Excel.');
+            $sourceCurp = $row['values']['CURP'];
+            $curp = $sourceCurp !== '' ? $sourceCurp : strtoupper($decisions['identities'][$id] ?? '');
+            abort_unless(isset($review['identities'][$curp]), 422, "Selecciona una CURP válida para la fila {$row['row']}.");
+            $chosen[$row['session_key']][$id] = $curp;
+        }
+        $summary = [
+            'employees_created' => 0, 'courses_created' => 0, 'editions_created' => 0,
+            'participations_created' => 0, 'participations_existing' => 0,
+            'training_excluded' => count($byId) - count($decisions['rows']),
+            'employee_conflicts' => 0,
+        ];
+        $employeeIds = DB::table('employees')->where('active', true)->get(['id', 'curp'])
+            ->mapWithKeys(fn ($row) => [strtoupper($row->curp) => $row->id])->all();
+        foreach ($review['employees'] as $row) {
+            $value = $row['values'];
+            $status = match ($row['state']) {
+                'new' => 'nuevo',
+                'existing' => 'existente',
+                default => 'conflicto',
+            };
+            if ($status === 'nuevo') {
+                $employeeIds[$value['CURP']] = DB::table('employees')->insertGetId([
+                    'curp' => $value['CURP'], 'employee_key' => $value['Clave'], 'name' => $value['Nombre'],
+                    'department' => $value['Departamento'], 'staff_group' => $this->group($value['Grupo']),
+                    'job_title' => $value['Puesto'],
+                ]);
+                $summary['employees_created']++;
+            }
+            $summary['employee_conflicts'] += (int) ($status === 'conflicto');
+            DB::table('import_rows')->where('id', $row['id'])->update(['review_status' => $status]);
+        }
+        $courses = array_column($review['courses'], null, 'id');
+        $editions = array_column($review['editions'], null, 'id');
+        $createdCourses = [];
+        foreach ($chosen as $key => $participants) {
+            $session = $review['sessions'][$key];
+            $choice = $decisions['sessions'][$key] ?? [];
+            $editionId = $this->destination($session, $choice, $courses, $editions, $createdCourses, $summary);
+            foreach ($participants as $id => $curp) {
+                $row = $byId[$id];
+                $pair = ['employee_id' => $employeeIds[$curp], 'edition_id' => $editionId];
+                $existing = DB::table('participations')->where($pair)->value('id');
+                $participation = $existing ?? DB::table('participations')->insertGetId(
+                    $pair + ['group_at_training' => $this->group($session['group'])]
+                );
+                $summary[$existing ? 'participations_existing' : 'participations_created']++;
+                unset($row['id'], $row['issues'], $row['usable'], $row['selected']);
+                DB::table('import_rows')->where('id', $id)->update([
+                    'review_status' => $existing ? 'existente' : 'nuevo',
+                    'participation_id' => $participation,
+                    'raw_data' => $this->json($row + ['resolved_curp' => $curp]),
+                ]);
+            }
+        }
+        DB::table('import_rows')->where('batch_id', $batch)->where('review_status', 'pendiente')
+            ->update(['review_status' => 'ignorado']);
+        DB::table('import_rows')->where('batch_id', $batch)->where('excel_row', 0)
+            ->update(['raw_data' => $this->json(['sources' => $review['sources'], 'summary' => $summary])]);
+        DB::table('import_batches')->where('id', $batch)->update(['status' => 'confirmado', 'confirmed_at' => now()]);
+        Audit::record($user, 'sirce.confirmado', 'import_batch', $batch, null, $summary);
+        return $summary;
+    }
+
+    private function destination(array $session, array $choice, array $courses, array $editions, array &$created, array &$summary): int
+    {
+        if ($session['prior_edition']) {
+            return $session['prior_edition'];
+        }
+        $editionId = $choice['edition_id'] ?? null;
+        $courseId = $choice['course_id'] ?? null;
+        if ($editionId) {
+            abort_unless(isset($editions[$editionId]) && (int) $editions[$editionId]->course_id === (int) $courseId,
+                422, 'La edición seleccionada debe pertenecer al curso elegido.');
+            return $editionId;
+        }
+        abort_unless(isset($choice['evaluation']), 422, 'Selecciona la edición de destino o indica si la edición nueva se evalúa.');
+        $evaluation = (bool) $choice['evaluation'];
+        if ($courseId) {
+            abort_unless(isset($courses[$courseId]), 422, 'El curso seleccionado no existe.');
+        } else {
+            abort_if($session['course_id'], 422, 'El nombre de origen ya está vinculado a un curso. Selecciona un curso existente.');
+            if (!isset($created[$session['name']])) {
+                $created[$session['name']] = DB::table('courses')->insertGetId([
+                    'name' => $session['name'], 'requires_evaluation' => $evaluation,
+                ]);
+                $summary['courses_created']++;
+            }
+            $courseId = $created[$session['name']];
+        }
+        $summary['editions_created']++;
+        return DB::table('course_editions')->insertGetId([
+            'course_id' => $courseId, 'start_date' => $session['start'], 'end_date' => $session['end'],
+            'instructor' => $session['instructor'] ?: null, 'requires_evaluation' => $evaluation,
+        ]);
+    }
+
+    private function group(string $value): string
+    {
+        return ucfirst(strtolower($value));
+    }
+
+    private function nameKey(string $value): string
+    {
+        return mb_strtoupper(preg_replace('/\s+/u', ' ', trim($value)));
+    }
+
+    private function json(array $value): string
+    {
+        return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    }
+}

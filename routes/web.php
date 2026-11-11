@@ -2,6 +2,7 @@
 
 use App\CatalogController;
 use App\RequireAccess;
+use App\SirceController;
 use App\TrainingController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,6 +45,10 @@ Route::prefix('api')->group(function () {
             Route::post('catalog/{catalog}', [CatalogController::class, 'store'])
                 ->whereIn('catalog', ['employees', 'courses', 'editions', 'participations'])->block(15, 15);
             Route::get('audit', [CatalogController::class, 'audit'])->block(15, 15);
+            Route::get('imports', [SirceController::class, 'index'])->block(15, 15);
+            Route::post('imports', [SirceController::class, 'upload'])->block(120, 15);
+            Route::get('imports/{batch}', [SirceController::class, 'show'])->whereNumber('batch')->block(30, 15);
+            Route::post('imports/{batch}/confirm', [SirceController::class, 'confirm'])->whereNumber('batch')->block(120, 15);
         });
     });
 });

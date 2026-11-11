@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from datetime import datetime
 from pathlib import Path
 import tempfile
 import pandas as pd
@@ -38,5 +39,21 @@ class AnalysisTests(unittest.TestCase):
             raw.iat[1,7]='OTRA COLUMNA'
             raw.to_excel(path, header=False, index=False)
             with self.assertRaises(ValueError): a.training(path,'CONFIANZA')
+
+    def test_web_review_keeps_incomplete_rows_and_reads_excel_dates(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = self.report(d)
+            raw = pd.read_excel(path, header=None, dtype=object)
+            raw.iat[2, 7] = 'Curso original'
+            raw.iat[2, 10] = datetime(2026, 2, 12)
+            raw.iat[3, 3] = 'NOMBRE SIN CURP'
+            raw.iat[3, 7] = None
+            raw.to_excel(path, header=False, index=False)
+            review = a.training(path, 'CONFIANZA', review=True)
+            self.assertEqual(review.iloc[0].Inicio_ISO, '2026-02-12')
+            self.assertEqual(review.iloc[0].Curso_original, 'Curso original')
+            self.assertEqual(review.iloc[1].CURP, '')
+            self.assertEqual(review.iloc[1].Curso, '')
+            self.assertEqual(review.iloc[1].Nombre_SIRCE, 'NOMBRE SIN CURP')
 
 if __name__ == '__main__': unittest.main()

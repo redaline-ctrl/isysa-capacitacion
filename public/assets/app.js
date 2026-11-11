@@ -2,7 +2,7 @@
 
 const icons={home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',book:'<path d="M12 5v16M3 3h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6"/>',grid:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',file:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8M8 17h5"/>',check:'<path d="m5 12 4 4L19 6"/>',arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k]||icons.file}</svg>`;
-const navigationIcons = {inicio: 'home', colaboradores: 'users', cursos: 'book', matriz: 'grid', catalogos: 'book', bitacora: 'file'};
+const navigationIcons = {inicio: 'home', colaboradores: 'users', cursos: 'book', matriz: 'grid', catalogos: 'book', importaciones: 'upload', bitacora: 'file'};
 
 const $ = selector => document.querySelector(selector);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -18,7 +18,7 @@ const editionDates = course => course.date === course.end
 const apiUrl = document.body.dataset.api;
 const attendance = {sin_capturar: 'Sin capturar', asistio: 'Asistió', no_asistio: 'No asistió'};
 const pages = {inicio: 'Inicio', colaboradores: 'Colaboradores', cursos: 'Cursos', matriz: 'Matriz y reportes'};
-const adminPages = {catalogos: 'Catálogos', bitacora: 'Bitácora'};
+const adminPages = {catalogos: 'Catálogos', importaciones: 'Importaciones', bitacora: 'Bitácora'};
 let user = null;
 let csrf = '';
 let route = 'inicio';
@@ -59,6 +59,7 @@ function setSession(session) {
     $('#login button').disabled = false;
     $('#login-status').textContent = '';
     if (!user) {
+        clearSirceReview();
         people = [];
         courses = [];
         catalog = [];
@@ -283,6 +284,7 @@ function render() {
     const screens = {inicio: home, colaboradores: collaborators, cursos: coursePage, matriz: matrix};
     if (user.role === 'coordinador') {
         screens.catalogos = catalogPage;
+        screens.importaciones = sircePage;
         screens.bitacora = () => head('Bitácora', 'Consulta las altas y los cambios de resultados y constancias.') +
             '<section class="panel" id="audit">Cargando bitácora…</section>';
     }
@@ -297,6 +299,10 @@ function render() {
     $('#main').innerHTML = screens[route]();
     if (route === 'colaboradores') filterPeople();
     if (route === 'bitacora') void loadAudit();
+    if (route === 'importaciones') {
+        updateSirceSelection();
+        void loadSirceHistory();
+    }
 }
 
 function exportCSV() {

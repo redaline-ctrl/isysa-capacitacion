@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>ISYSA · Capacitación</title>
     <link rel="stylesheet" href="{{ asset('assets/app.css') }}">
+    <script src="{{ asset('assets/imports.js') }}" defer></script>
     <script src="{{ asset('assets/app.js') }}" defer></script>
 </head>
 <body data-api="{{ url('/api') }}">

@@ -33,16 +33,37 @@ Aplicación interna de RH para consultar colaboradores, registrar capacitaciones
 4. Configura el host de Apache para que su `DocumentRoot` sea `C:/laragon/www/ISYSA-Capacitacion/public` y habilita `mod_rewrite` y `AllowOverride All` para esa ruta. Ajusta `APP_URL` a la dirección del host. Para una prueba local con la configuración estándar de Apache de Laragon, abre [la aplicación en localhost](http://localhost/ISYSA-Capacitacion/public/).
 5. Inicia sesión. En **Catálogos**, crea el colaborador y el curso, registra una edición y agrega la participación. Captura resultados en **Cursos** y adjunta el PDF desde **Colaboradores → Ver perfil → Constancias**. El límite por PDF es 15 MB. PHP necesita `upload_max_filesize` de al menos 15 MB y `post_max_size` mayor que ese límite.
 
-## Analizar reportes SIRCE
+## Importar Excel y reportes SIRCE
 
-La carga y confirmación desde la aplicación quedan pendientes. El analizador local revisa encabezados y cruza identidades por CURP. Genera un reporte sin escribir en MySQL ni modificar los Excel.
+La importación usa las tablas que ya existen en la base de ISYSA. En una instalación nueva, instala el lector con el Python de Laragon:
+
+```powershell
+$python = (Get-ChildItem C:/laragon/bin/python/*/python.exe | Select-Object -First 1).FullName
+& $python -m pip install --target storage/private/sirce-python -r requirements-analysis.txt
+```
+
+Configura las rutas absolutas en `.env`. El valor de `SIRCE_PYTHON` debe coincidir con el ejecutable anterior:
+
+```dotenv
+SIRCE_PYTHON="C:/laragon/bin/python/python-3.13/python.exe"
+SIRCE_PYTHONPATH="C:/laragon/www/ISYSA-Capacitacion/storage/private/sirce-python"
+```
+
+Si la configuración de Laravel estaba en caché, ejecuta `php artisan config:clear`. Para permitir tres archivos de hasta 10 MB, configura `upload_max_filesize` en al menos 10 MB y `post_max_size` en al menos 32 MB.
+
+1. Entra con la cuenta de coordinación y abre **Importaciones**. Carga el padrón y los reportes de Confianza y Sindicato en formato `.xls` o `.xlsx`.
+2. Revisa las altas del padrón y las observaciones de cada participación. Asigna manualmente una CURP válida en las filas sin identidad y marca la casilla de las filas que quieras incluir. Las filas con conflictos de formato o sin coincidencia válida requieren corregir el archivo.
+3. Elige el curso y la edición de destino para cada grupo de filas incluidas. Puedes vincular una edición existente o crear una nueva indicando si se evalúa.
+4. Confirma el lote. Se conservan los resultados y documentos existentes. El sistema registra los nombres y hashes de los archivos, los números de fila y las decisiones en la base de datos. Una segunda carga de los mismos archivos abre el mismo lote. Para importar filas excluidas después de confirmar, corrige los datos de origen y carga el conjunto revisado.
+
+El analizador local sigue disponible para generar un reporte de revisión:
 
 ```powershell
 pip install -r requirements-analysis.txt
 python scripts/analyze_sirce.py --colaboradores "ruta\Base de datos colaboradores.xlsx" --confianza "ruta\ISYSA PLANTA CONFIANZA 2026-2027 (1).xls" --sindicato "ruta\ISYSA PLANTA SINDICATO 2026-2027 (1).xls" --output "storage/private/revision"
 ```
 
-Las filas sin identidad quedan pendientes. La opción `--simular-continuidad` permite explorar si corresponden al trabajador anterior. RH debe validar esa hipótesis antes de importar.
+La opción `--simular-continuidad` del analizador local permite explorar si las filas sin identidad corresponden al trabajador anterior. RH debe validar esa hipótesis antes de asignar cada CURP.
 
 ## GitHub y datos privados
 

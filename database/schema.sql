@@ -98,6 +98,7 @@ CREATE TABLE import_batches (
 CREATE TABLE import_rows (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  batch_id BIGINT UNSIGNED NOT NULL,
+ -- Ordinal dentro del lote web. La fila 0 conserva los metadatos y raw_data incluye la fila original.
  excel_row INT UNSIGNED NOT NULL,
  raw_data JSON NOT NULL,
  review_status ENUM('pendiente','nuevo','existente','conflicto','ignorado') NOT NULL DEFAULT 'pendiente',

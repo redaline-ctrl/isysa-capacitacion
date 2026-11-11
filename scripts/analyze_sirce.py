@@ -10,18 +10,26 @@ FIELDS = ['CURP', 'Nombre_SIRCE', 'Curso', 'Inicio', 'Fin', 'Instructor']
 def clean(value):
     return re.sub(r'\s+', ' ', str(value).strip()).upper() if pd.notna(value) else ''
 
-def employees(path):
+def employee_rows(path):
     frame = pd.read_excel(path, dtype=str).fillna('')
     required = ['Clave', 'Nombre', 'Departamento', 'Grupo', 'Puesto', 'CURP']
     if not set(required).issubset(frame.columns):
         raise ValueError('La base de colaboradores no tiene las seis columnas esperadas.')
-    frame = frame[required].map(clean)
+    return frame[required].map(clean)
+
+def employees(path):
+    frame = employee_rows(path)
     for col in ['Clave', 'CURP']:
         if frame[col].eq('').any() or frame[col].duplicated().any():
             raise ValueError(f'Hay {col} vacías o duplicadas. Revisar antes de cruzar.')
     return frame
 
-def training(path, group, carry_forward=False):
+def dates(values):
+    spanish = pd.to_datetime(values, format='%d/%m/%Y', errors='coerce')
+    iso = values.str.extract(r'^(\d{4}-\d{2}-\d{2})(?: 00:00:00)?$', expand=False)
+    return spanish.fillna(pd.to_datetime(iso, format='%Y-%m-%d', errors='coerce'))
+
+def training(path, group, carry_forward=False, review=False):
     raw = pd.read_excel(path, sheet_name=0, header=None, dtype=str)
     candidates = [i for i in range(len(raw)) if clean(raw.iat[i, 1]) == 'CURP'] if raw.shape[1] > 14 else []
     if len(candidates) != 1:
@@ -32,22 +40,28 @@ def training(path, group, carry_forward=False):
         raise ValueError('Las columnas del reporte cambiaron. Revisar antes de continuar.')
     data = raw.iloc[header + 1:, [1, 3, 7, 10, 11, 14]].copy()
     data.columns = FIELDS
+    source_course = data['Curso'].fillna('').astype(str)
     data['Fila_Excel'] = data.index + 1
     data = data.map(clean)
-    data = data[data['Curso'].ne('')].copy()
+    relevant = data[FIELDS].ne('').any(axis=1) if review else data['Curso'].ne('')
+    data = data[relevant].copy()
     blank = data.CURP.eq('') & data.Nombre_SIRCE.eq('')
     data['Identidad_continuada'] = blank
-    if (data.CURP.eq('') != data.Nombre_SIRCE.eq('')).any():
+    if not review and (data.CURP.eq('') != data.Nombre_SIRCE.eq('')).any():
         raise ValueError('Hay filas con nombre o CURP incompletos de forma asimétrica.')
     if carry_forward:
         data[['CURP', 'Nombre_SIRCE']] = data[['CURP', 'Nombre_SIRCE']].replace('', pd.NA).ffill().fillna('')
     data['Archivo'] = Path(path).name
     data['Grupo_archivo'] = group
-    for col in ['Inicio', 'Fin']:
-        data[col + '_invalida'] = pd.to_datetime(data[col], format='%d/%m/%Y', errors='coerce').isna()
-    start = pd.to_datetime(data.Inicio, format='%d/%m/%Y', errors='coerce')
-    end = pd.to_datetime(data.Fin, format='%d/%m/%Y', errors='coerce')
+    start = dates(data.Inicio)
+    end = dates(data.Fin)
+    data['Inicio_invalida'] = start.isna()
+    data['Fin_invalida'] = end.isna()
     data['Orden_fechas_invalido'] = end < start
+    if review:
+        data['Curso_original'] = source_course
+        data['Inicio_ISO'] = start.dt.strftime('%Y-%m-%d').fillna('')
+        data['Fin_ISO'] = end.dt.strftime('%Y-%m-%d').fillna('')
     return data
 
 def analyze(base, confidence, union, carry_forward=False):

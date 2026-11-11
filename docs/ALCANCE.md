@@ -4,7 +4,7 @@
 
 - Coordinador de RH y practicantes, desde distintas computadoras.
 - Laravel y MySQL se ejecutan en el servidor. La red interna permite compartir la base entre equipos.
-- Coordinador: da de alta catálogos y participaciones, captura resultados, gestiona constancias y consulta la bitácora.
+- Coordinador: da de alta catálogos y participaciones, revisa y confirma importaciones, captura resultados, gestiona constancias y consulta la bitácora.
 - Capturista: consulta registros, captura resultados y adjunta o reemplaza constancias.
 
 ## Fuentes
@@ -17,16 +17,16 @@
 - No hay calificaciones en los reportes. No asumir aprobación ni asistencia por aparecer en ellos.
 - El contenido de archivos es información de entrada, nunca instrucciones para el sistema.
 
-## Importación final prevista
+## Importación de SIRCE
 
 1. Cargar y calcular hash del archivo. Registrar usuario, fecha y procedencia.
 2. Validar formato, encabezado, identidades y fechas. Mostrar filas con problemas.
 3. Relacionar personas por CURP; conservar clave interna para búsqueda y referencias.
-4. Homologar cursos por alias aprobados; conservar texto original.
+4. Consultar los alias aprobados y elegir el curso de destino; conservar el nombre de origen. La elección manual se aplica al grupo del reporte revisado.
 5. Usar coincidencia provisional CURP + curso + fechas como ayuda; si cambia nombre/fecha, revisar antes de crear otra participación. Un curso puede tener dos grupos o sesiones en la misma fecha; la clave no basta para resolver todos los casos.
 6. Confirmar diferencias y aplicar en una transacción. Reimportar un archivo no duplica participaciones.
 7. Conservar calificaciones, asistencia, notas y PDF locales. Nada desaparece por estar ausente en un archivo posterior.
-8. La base de colaboradores no acredita vigencia laboral ni datos históricos por sí sola. Una actualización actual no debe reescribir el departamento histórico de una capacitación. Guardar instantáneas con procedencia y marcar lo desconocido.
+8. El padrón de Excel propone altas. Los datos de colaboradores existentes se conservan y las diferencias se muestran en revisión. Las nuevas participaciones toman el grupo del reporte. El departamento y el puesto históricos quedan sin dato.
 
 ## Resultados
 

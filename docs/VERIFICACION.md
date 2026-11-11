@@ -18,3 +18,10 @@
 - Se guardó asistencia, calificación cero, calificación aprobatoria y calificación vacía. Se rechazaron notas fuera de rango, con exceso de decimales y en ediciones sin evaluación. Un cambio con valores desactualizados devolvió un conflicto.
 - Se rechazó un archivo con extensión PDF y contenido de texto. Se comprobó la descarga autenticada, la repetición de una carga, la sustitución y el acceso al archivo anterior desde coordinación. Los cambios quedaron registrados en la bitácora.
 - Se comprobó la sintaxis de PHP y JavaScript. Las pruebas del backend se ejecutaron por HTTP con Apache de Laragon.
+
+## Importación de SIRCE
+
+- Se probaron un padrón `.xlsx`, reportes `.xls` y fechas nativas de Excel con archivos ficticios. El analizador pasó cuatro pruebas unitarias.
+- En Apache y MySQL de Laragon se comprobó el acceso exclusivo de coordinación, el rechazo de encabezados incorrectos y la revisión de filas con identidad pendiente, grupo diferente, CURP sin coincidencia y fechas inválidas.
+- Se asignó una CURP de forma explícita, se vinculó una edición existente, se creó una edición con evaluación definida y se consultaron las filas excluidas después de confirmar.
+- Una confirmación incompleta revirtió las altas de la transacción. Repetir los mismos archivos reutilizó el lote. Un reporte revisado reutilizó las participaciones existentes y conservó la calificación, la asistencia y el PDF anteriores.

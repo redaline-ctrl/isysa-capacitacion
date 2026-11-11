@@ -11,6 +11,17 @@
 .login-screen form, .catalog-form { display: grid; gap: .85rem; }
 .catalog-form .field, .catalog-form select { width: 100%; }
 .catalog-form .btn, .login-screen .btn { justify-self: start; }
+.sirce-panel { margin-bottom: 1rem; }
+.sirce-panel > summary { cursor: pointer; font-weight: 600; }
+.sirce-session { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
+.sirce-session label { display: grid; gap: .3rem; align-content: start; }
+.sirce-session select { width: 100%; }
+.sirce-source { display: block; margin: .2rem 0; }
+.sirce-stats { display: flex; gap: .5rem 1.2rem; flex-wrap: wrap; align-items: center; }
+.sirce-table td { vertical-align: top; }
+.sirce-table input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
+.sirce-table .field { min-width: 12rem; }
+.sirce-issues { display: block; max-width: 23rem; }
 #detail-status:empty { display: none; }
 #detail-status { color: var(--navy, #182942); font-weight: 600; }
 .file-control { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
