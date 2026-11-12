@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Support\Facades\DB;
+use Normalizer;
 
 final class SirceImport
 {
@@ -122,11 +123,96 @@ final class SirceImport
         }
 
         $review += [
-            'employees' => $base, 'training' => $training, 'identities' => $identities, 'sessions' => $sessions,
+            'employees' => $base, 'training' => $training, 'identities' => $identities,
+            'sessions' => $this->proposeDestinations($sessions, $courses, $editions, $prior),
             'courses' => $courses->all(), 'editions' => $editions->all(), 'existing' => $existing,
         ];
         $review['revision'] = hash('sha256', $this->json($review));
         return $review;
+    }
+
+    private function proposeDestinations(array $sessions, $courses, $editions, array $prior): array
+    {
+        if (!$sessions) {
+            return [];
+        }
+        $catalog = $courses->keyBy('name');
+        $titles = array_values(array_unique([...$catalog->keys()->all(), ...array_column($sessions, 'name')]));
+        $column = DB::selectOne("SELECT COLLATION_NAME AS name FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'courses' AND COLUMN_NAME = 'name'");
+        $collation = $column->name;
+        if (!preg_match('/\Autf8mb4_[a-z0-9_]+\z/', $collation)) {
+            throw new \RuntimeException('Intercalación inesperada en el catálogo de cursos.');
+        }
+        $weights = collect(DB::select("SELECT titles.name, HEX(WEIGHT_STRING(titles.name COLLATE $collation)) AS weight
+            FROM JSON_TABLE(?, '$[*]' COLUMNS (name VARCHAR(255) CHARACTER SET utf8mb4 PATH '$')) AS titles",
+            [$this->json($titles)]));
+        $byTitle = $weights->keyBy('name');
+        $spellings = $weights->groupBy('weight');
+        $byCourse = $editions->groupBy('course_id');
+        $groups = DB::table('import_rows as r')->join('participations as p', 'p.id', '=', 'r.participation_id')
+            ->join('import_batches as b', 'b.id', '=', 'r.batch_id')->where('b.status', 'confirmado')
+            ->select('p.edition_id')->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(r.raw_data, '$.values.Grupo_archivo')) AS source_group")
+            ->distinct()->get()->groupBy('edition_id');
+        $claims = [];
+        foreach ($sessions as $key => &$session) {
+            $session['catalog_name'] = $session['name'];
+            $session['proposal'] = null;
+            $session['review_reason'] = null;
+            if ($session['prior_edition']) {
+                $claims[$session['prior_edition']][] = $key;
+                continue;
+            }
+            if (array_key_exists($key, $prior)) {
+                $session['review_reason'] = 'El reporte se vinculó antes a varias ediciones.';
+                continue;
+            }
+            if (!$session['course_id']) {
+                $family = $spellings[$byTitle[$session['name']]->weight]->pluck('name');
+                if ($family->map(fn ($title) => $this->accentKey($title))->uniqueStrict()->count() > 1) {
+                    $session['review_reason'] = 'El catálogo considera equivalentes nombres de curso diferentes.';
+                    $session['requires_catalog_choice'] = true;
+                    continue;
+                }
+                $session['catalog_name'] = $family->first();
+                $session['course_id'] = $catalog->get($session['catalog_name'])?->id;
+            }
+
+            $candidates = $byCourse->get($session['course_id'], collect());
+            $matching = $candidates->filter(function ($edition) use ($session, $groups) {
+                $importedGroups = $groups->get($edition->id, collect())->pluck('source_group')->filter();
+                return $edition->start_date === $session['start'] && $edition->end_date === $session['end']
+                    && $this->accentKey($edition->instructor ?? '') === $this->accentKey($session['instructor'])
+                    && $importedGroups->every(fn ($group) => $group === $session['group']);
+            });
+            if ($candidates->isEmpty()) {
+                $session['proposal'] = ['edition_id' => null, 'evaluation' => true];
+                $signature = $this->json([
+                    $session['course_id'] ?? $session['catalog_name'], $session['start'], $session['end'],
+                    $this->accentKey($session['instructor']), $session['group'],
+                ]);
+                $claims[$signature][] = $key;
+            } elseif ($matching->count() === 1) {
+                $edition = $matching->first();
+                $session['proposal'] = ['edition_id' => $edition->id, 'evaluation' => null];
+                $claims[$edition->id][] = $key;
+            } else {
+                $session['review_reason'] = 'El curso tiene ediciones registradas. Revisa las fechas, el instructor y el grupo.';
+            }
+        }
+        unset($session);
+        foreach ($claims as $keys) {
+            if (count($keys) < 2) {
+                continue;
+            }
+            foreach ($keys as $key) {
+                if (!$sessions[$key]['prior_edition']) {
+                    $sessions[$key]['proposal'] = null;
+                    $sessions[$key]['review_reason'] = 'Más de un bloque coincide con el mismo destino.';
+                }
+            }
+        }
+        return $sessions;
     }
 
     private function sourceRows(iterable $records): array
@@ -378,14 +464,16 @@ final class SirceImport
         if ($courseId) {
             abort_unless(isset($courses[$courseId]), 422, 'El curso seleccionado no existe.');
         } else {
-            abort_if($session['course_id'], 422, 'El nombre de origen ya está vinculado a un curso. Selecciona un curso existente.');
-            if (!isset($created[$session['name']])) {
-                $created[$session['name']] = DB::table('courses')->insertGetId([
-                    'name' => $session['name'], 'requires_evaluation' => $evaluation,
+            abort_if($session['course_id'] || ($session['requires_catalog_choice'] ?? false), 422,
+                'Selecciona un curso existente para este reporte.');
+            $name = $session['catalog_name'];
+            if (!isset($created[$name])) {
+                $created[$name] = DB::table('courses')->insertGetId([
+                    'name' => $name, 'requires_evaluation' => $evaluation,
                 ]);
                 $summary['courses_created']++;
             }
-            $courseId = $created[$session['name']];
+            $courseId = $created[$name];
         }
         $summary['editions_created']++;
         return DB::table('course_editions')->insertGetId([
@@ -406,9 +494,15 @@ final class SirceImport
 
     private function nameParts(string $name): array
     {
-        $parts = explode(' ', $this->nameKey($name));
+        $parts = explode(' ', $this->accentKey($name));
         sort($parts, SORT_STRING);
         return $parts;
+    }
+
+    private function accentKey(string $value): string
+    {
+        $decomposed = Normalizer::normalize($this->nameKey($value), Normalizer::FORM_D);
+        return Normalizer::normalize(str_replace(["\u{0301}", "\u{0308}"], '', $decomposed));
     }
 
     private function json(array $value): string

@@ -22,8 +22,8 @@
 1. Cargar y calcular hash del archivo. Registrar usuario, fecha y procedencia.
 2. Validar formato, encabezado, identidades y fechas. Mostrar filas con problemas.
 3. Relacionar personas por CURP. Las filas consecutivas de cursos con identidad vacía heredan la CURP y el nombre del inicio de su bloque dentro del mismo reporte.
-4. Consultar los alias aprobados y elegir el curso de destino; conservar el nombre de origen. La elección manual se aplica al grupo del reporte revisado.
-5. Usar coincidencia provisional CURP + curso + fechas como ayuda; si cambia nombre/fecha, revisar antes de crear otra participación. Un curso puede tener dos grupos o sesiones en la misma fecha; la clave no basta para resolver todos los casos.
+4. Consultar los alias aprobados y proponer un destino. Si el catálogo equipara títulos que solo difieren por tildes, se comparte el curso y se conserva el nombre de origen de cada fila. Para el colaborador se muestra el nombre del padrón. El orden y las tildes son variaciones de presentación cuando coincide la CURP.
+5. Usar el curso, las fechas, el instructor y el grupo para proponer ediciones. Los destinos dudosos quedan en revisión. Las ediciones nuevas se proponen con captura de calificación habilitada y la coordinación puede ajustar la propuesta.
 6. Confirmar diferencias y aplicar en una transacción. Reimportar un archivo no duplica participaciones.
 7. Conservar calificaciones, asistencia, notas y PDF locales. Nada desaparece por estar ausente en un archivo posterior.
 8. El padrón de Excel propone altas. Los datos de colaboradores existentes se conservan y las diferencias se muestran en revisión. Las nuevas participaciones toman el grupo del reporte. El departamento y el puesto históricos quedan sin dato.

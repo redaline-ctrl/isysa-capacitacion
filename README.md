@@ -53,8 +53,8 @@ Si la configuración de Laravel estaba en caché, ejecuta `php artisan config:cl
 
 1. Entra con la cuenta de coordinación y abre **Importaciones**. Carga el padrón y los reportes de Confianza y Sindicato en formato `.xls` o `.xlsx`.
 2. Revisa las altas del padrón y las observaciones de cada participación. Si un curso aparece en una fila consecutiva con CURP y nombre vacíos, se toma la identidad de quien inicia ese bloque del reporte. Puedes revisar o corregir la asignación. Una fila separadora o una identidad incompleta interrumpe el bloque.
-3. Elige el curso y la edición de destino para cada grupo de filas incluidas. Puedes vincular una edición existente o crear una nueva indicando si se evalúa.
-4. Confirma el lote. Se conservan los resultados y documentos existentes. El sistema registra los nombres y hashes de los archivos, los números de fila y las decisiones en la base de datos. Una segunda carga de los mismos archivos abre el mismo lote. En un lote confirmado, usa **Revisar cursos excluidos** para preparar una revisión aparte de los cursos que quedaron fuera.
+3. Revisa el resumen de altas, participaciones listas y pendientes. El sistema reutiliza ediciones reconocidas y propone crear las nuevas con captura de calificación habilitada. En **Ver ediciones propuestas** puedes cambiar el destino o indicar que una edición nueva no se evalúa. Completa los casos ambiguos en **Ediciones por revisar** si quieres incluirlos en el lote.
+4. Pulsa **Confirmar registros listos**. Las calificaciones nuevas quedan vacías y se conservan los resultados y documentos existentes. El sistema registra los nombres y hashes de los archivos, los números de fila y las decisiones en la base de datos. Una segunda carga de los mismos archivos abre el mismo lote. En un lote confirmado, usa **Revisar cursos excluidos** para retomar las participaciones pendientes.
 
 El analizador local sigue disponible para generar un reporte de revisión:
 

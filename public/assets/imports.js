@@ -54,9 +54,11 @@ async function openSirceBatch(id) {
             .filter(row => !row.values.CURP && row.effective_curp)
             .map(row => [row.id, row.effective_curp])),
         sessions: Object.fromEntries(Object.entries(review.sessions ?? {}).map(([key, item]) => [key, {
-            course: item.course_id ? String(item.course_id) : 'new', edition: '', evaluation: '',
+            course: item.course_id ? String(item.course_id) : item.requires_catalog_choice ? '' : 'new',
+            edition: item.proposal ? String(item.proposal.edition_id ?? 'new') : '',
+            evaluation: item.proposal?.evaluation ? '1' : '',
         }])),
-        filter: 'all',
+        filter: 'pending',
     };
     if ($('#sirce-review')) {
         $('#sirce-review').innerHTML = sirceReviewMarkup();
@@ -91,41 +93,48 @@ function sirceReviewMarkup() {
         <td>${escapeHtml(row.values.CURP)}</td><td>${escapeHtml(row.values.Grupo)} · ${escapeHtml(row.values.Departamento)}</td>
         <td>${({new: 'Alta', existing: 'Existe', conflict: 'Conflicto'})[row.state]}</td>
         <td>${escapeHtml(row.issues.join(' · '))}</td></tr>`);
-    const sessions = Object.entries(review.sessions).map(([key, session]) => `<section class="panel course sirce-panel"
+    const sessions = Object.entries(review.sessions);
+    const sessionCard = ([key, session]) => `<section class="panel course sirce-panel"
         data-sirce-session="${key}">
         <div><strong>${escapeHtml(session.name)}</strong>
         <p>${session.start} al ${session.end} · ${escapeHtml(session.group)}${session.instructor ? ' · ' + escapeHtml(session.instructor) : ''}</p></div>
+        ${session.review_reason ? `<p>${escapeHtml(session.review_reason)}</p>` : ''}
         <div class="sirce-session" data-sirce-controls="${key}">${sirceDestination(key)}</div>
-        </section>`).join('');
+        </section>`;
     const known = Object.entries(review.identities).map(([curp, person]) => option(curp, `${person.name} · ${person.group}`)).join('');
     const trainingRows = review.training.map(sirceTrainingRow);
     return header + `
+        <form id="sirce-confirm" class="panel course sirce-panel">
+            <h2>Resumen de la importación</h2>
+            <p id="sirce-count" role="status"></p>
+            <p id="sirce-edition-count"></p>
+            <button class="btn primary" type="submit">Confirmar registros listos</button>
+            <p id="sirce-confirm-status" role="status"></p>
+        </form>
         <details class="panel course sirce-panel">
             <summary>Padrón · ${newEmployees} altas propuestas · ${review.employees.filter(row => row.state === 'conflict').length} conflictos</summary>
             ${table(['Fila', 'Clave', 'Nombre', 'CURP', 'Grupo y departamento', 'Estado', 'Observaciones'], employeeRows, 'Sin filas en el padrón.')}
         </details>
         <section class="panel course sirce-panel sirce-table">
             <h2>Participaciones</h2>
-            <p>Los cursos en filas consecutivas sin CURP ni nombre se asignan al colaborador que inicia el bloque. Revisa la asignación y marca las filas que quieras incluir.</p>
+            <p>La revisión muestra las filas pendientes. Los registros listos quedan seleccionados para la confirmación.</p>
             <label>Mostrar <select id="sirce-filter">
-                ${[['all', 'Todas'], ['issues', 'Con observaciones'], ['identity', 'Sin CURP en el reporte'], ['included', 'Incluidas']]
+                ${[['pending', 'Pendientes'], ['all', 'Todas'], ['issues', 'Con observaciones'], ['included', 'Listas']]
                     .map(([value, label]) => `<option value="${value}" ${sirceChoices.filter === value ? 'selected' : ''}>${label}</option>`).join('')}
             </select></label>
             <datalist id="sirce-identities">${known}</datalist>
             ${table(['Incluir', 'Reporte y fila', 'Curso y fechas', 'Colaborador', 'Observaciones'], trainingRows, 'Sin participaciones en los reportes.')}
         </section>
-        <section class="panel course sirce-panel">
-            <h2>Ediciones de destino</h2>
-            <p>Para cada grupo con filas incluidas, elige una edición existente o crea una nueva e indica si requiere evaluación.</p>
-            <p id="sirce-no-sessions" hidden>Selecciona participaciones para elegir su destino.</p>
-            ${sessions}
+        <section id="sirce-edition-review" class="panel course sirce-panel" hidden>
+            <h2>Ediciones por revisar</h2>
+            <p>Elige el destino de estos grupos si quieres incluirlos en esta confirmación.</p>
+            ${sessions.filter(([, item]) => item.review_reason).map(sessionCard).join('')}
         </section>
-        <form id="sirce-confirm" class="panel course sirce-panel">
-            <h2>Confirmar lote</h2>
-            <p id="sirce-count" role="status"></p>
-            <button class="btn primary" type="submit">Confirmar importación</button>
-            <p id="sirce-confirm-status" role="status"></p>
-        </form>`;
+        <details id="sirce-edition-proposals" class="panel course sirce-panel" hidden>
+            <summary>Ver ediciones propuestas</summary>
+            <p>Las ediciones nuevas se preparan para capturar calificaciones. Puedes indicar aquí si alguna no se evalúa.</p>
+            ${sessions.filter(([, item]) => !item.review_reason).map(sessionCard).join('')}
+        </details>`;
 }
 
 function sirceTrainingRow(row) {
@@ -172,7 +181,8 @@ function sirceDestination(key) {
         return sirceOption(item.id, `#${item.id} · ${item.start_date} a ${item.end_date}${instructor}${match}`, choice.edition);
     }).join('');
     return `<label>Curso del catálogo<select data-sirce-course="${key}">
-        ${session.course_id ? '' : sirceOption('new', 'Crear curso del reporte', choice.course)}${courseOptions}
+        ${session.requires_catalog_choice ? sirceOption('', 'Elige un curso existente', choice.course) :
+            session.course_id ? '' : sirceOption('new', 'Crear ' + session.catalog_name, choice.course)}${courseOptions}
         </select></label>
         <label>Edición de destino<select data-sirce-edition="${key}">
         ${sirceOption('', 'Elige una opción', choice.edition)}${editionOptions}${sirceOption('new', 'Crear edición con las fechas del reporte', choice.edition)}
@@ -182,23 +192,41 @@ function sirceDestination(key) {
         ${sirceOption('0', 'No', choice.evaluation)}</select></label>` : ''}`;
 }
 
+function sirceReady(key) {
+    if (sirceReview.sessions[key]?.prior_edition) return true;
+    const choice = sirceChoices.sessions[key];
+    return Boolean(choice?.course && choice.edition && (choice.edition !== 'new' || choice.evaluation !== ''));
+}
+
 function updateSirceSelection() {
     if (!sirceReview?.training || !$('#sirce-count')) return;
     const included = new Set();
+    const readySessions = new Set();
+    const planned = new Set();
+    let ready = 0;
     let existing = 0;
     for (const row of sirceReview.training) {
         const node = document.querySelector(`[data-sirce-row="${row.id}"]`);
         const checked = sirceChoices.rows.has(row.id);
         if (checked) included.add(row.session_key);
+        const rowReady = checked && sirceReady(row.session_key);
+        if (rowReady) {
+            ready++;
+            readySessions.add(row.session_key);
+        }
         const session = sirceReview.sessions[row.session_key];
         const edition = session?.prior_edition ?? sirceChoices.sessions[row.session_key]?.edition;
         const curp = row.values.CURP || sirceChoices.identities[row.id];
-        const enrolled = sirceReview.existing[edition]?.includes(curp);
-        if (checked && enrolled) existing++;
-        node.querySelector('[data-sirce-existing]').textContent = enrolled ? 'Ya inscrito en la edición elegida' : '';
+        const destination = edition && edition !== 'new' ? edition : row.session_key;
+        const enrollment = `${destination}:${curp}`;
+        const enrolled = sirceReview.existing[edition]?.includes(curp) || planned.has(enrollment);
+        if (rowReady) planned.add(enrollment);
+        if (rowReady && enrolled) existing++;
+        node.querySelector('[data-sirce-existing]').textContent = checked && !rowReady ? 'Edición pendiente' :
+            enrolled ? 'Ya inscrito en la edición elegida' : '';
         const filter = sirceChoices.filter;
-        node.hidden = (filter === 'issues' && !row.issues.length) ||
-            (filter === 'identity' && row.values.CURP !== '') || (filter === 'included' && !checked);
+        node.hidden = (filter === 'pending' && rowReady) || (filter === 'issues' && !row.issues.length) ||
+            (filter === 'included' && !rowReady);
         const identity = node.querySelector('[data-sirce-person]');
         if (identity) {
             const curp = sirceChoices.identities[row.id];
@@ -212,10 +240,13 @@ function updateSirceSelection() {
     for (const node of document.querySelectorAll('[data-sirce-session]')) {
         node.hidden = !included.has(node.dataset.sirceSession);
     }
-    $('#sirce-no-sessions').hidden = included.size > 0;
+    $('#sirce-edition-review').hidden = ![...included].some(key => sirceReview.sessions[key].review_reason);
+    $('#sirce-edition-proposals').hidden = ![...included].some(key => !sirceReview.sessions[key].review_reason);
     const newEmployees = sirceReview.employees.filter(row => row.state === 'new').length;
-    $('#sirce-count').textContent = `${newEmployees} altas de colaboradores · ${sirceChoices.rows.size} participaciones incluidas (${existing} ya inscritas) · ${sirceReview.training.length - sirceChoices.rows.size} excluidas`;
-    $('#sirce-confirm button').disabled = !newEmployees && !sirceChoices.rows.size;
+    $('#sirce-count').textContent = `${newEmployees} altas de colaboradores · ${ready - existing} participaciones nuevas · ${existing} ya inscritas · ${sirceReview.training.length - ready} pendientes`;
+    const newEditions = [...readySessions].filter(key => sirceChoices.sessions[key].edition === 'new').length;
+    $('#sirce-edition-count').textContent = newEditions ? `Se crearán ${newEditions} ediciones.` : '';
+    $('#sirce-confirm button').disabled = !newEmployees && !ready;
 }
 
 function setSirceIdentity(input) {
@@ -257,7 +288,7 @@ document.addEventListener('change', event => {
         controls.innerHTML = sirceDestination(key);
         controls.querySelector(sirceCourse ? '[data-sirce-course]' : '[data-sirce-edition]').focus();
     }
-    if (field.id === 'sirce-filter' || sirceInclude || key) updateSirceSelection();
+    if (field.id === 'sirce-filter' || sirceInclude || key || sirceEval) updateSirceSelection();
 });
 
 document.addEventListener('click', async event => {
@@ -316,7 +347,7 @@ document.addEventListener('submit', async event => {
         return;
     }
     const status = $('#sirce-confirm-status');
-    const selected = sirceReview.training.filter(row => sirceChoices.rows.has(row.id));
+    const selected = sirceReview.training.filter(row => sirceChoices.rows.has(row.id) && sirceReady(row.session_key));
     const identities = Object.fromEntries(selected.filter(row => !row.values.CURP)
         .map(row => [row.id, sirceChoices.identities[row.id]]));
     const sessions = {};
@@ -324,11 +355,6 @@ document.addEventListener('submit', async event => {
         const session = sirceReview.sessions[key];
         if (session.prior_edition) continue;
         const choice = sirceChoices.sessions[key];
-        if (!choice.edition || (choice.edition === 'new' && choice.evaluation === '')) {
-            status.textContent = `Completa la edición de destino de ${session.name} · ${session.group}.`;
-            document.querySelector(`[data-sirce-edition="${key}"]`).focus();
-            return;
-        }
         sessions[key] = {
             course_id: choice.course === 'new' ? null : Number(choice.course),
             edition_id: choice.edition === 'new' ? null : Number(choice.edition),
