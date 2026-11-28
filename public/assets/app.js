@@ -3,6 +3,11 @@
 const icons={home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',book:'<path d="M12 5v16M3 3h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6"/>',grid:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',file:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8M8 17h5"/>',check:'<path d="m5 12 4 4L19 6"/>',arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k]||icons.file}</svg>`;
 const navigationIcons = {inicio: 'home', colaboradores: 'users', cursos: 'book', matriz: 'grid', catalogos: 'book', importaciones: 'upload', bitacora: 'file'};
+Object.assign(icons, {
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="m3 3 18 18M10.6 5.1A12 12 0 0 1 12 5c6.5 0 10 7 10 7a16 16 0 0 1-3.1 4M6.1 6.1A18 18 0 0 0 2 12s3.5 7 10 7a12 12 0 0 0 5.9-1.9"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+});
 
 const $ = selector => document.querySelector(selector);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -56,7 +61,7 @@ function setSession(session) {
     ({user, csrf} = session);
     $('#application').hidden = !user;
     $('#login-screen').hidden = Boolean(user);
-    $('#login button').disabled = false;
+    $('#login-submit').disabled = false;
     $('#login-status').textContent = '';
     if (!user) {
         clearSirceReview();
@@ -68,6 +73,10 @@ function setSession(session) {
         $('#detail-body').replaceChildren();
         $('#main').replaceChildren();
         $('#global-search').value = '';
+        $('#login-password').type = 'password';
+        $('#password-toggle').innerHTML = icon('eye');
+        $('#password-toggle').setAttribute('aria-label', 'Mostrar contraseña');
+        $('#password-toggle').setAttribute('aria-pressed', 'false');
         return;
     }
     $('#account').textContent = initials(user.name);
@@ -101,7 +110,7 @@ function toast(message) {
 }
 
 function head(title, description, action = '') {
-    return `<div class="page-head"><div><p class="eyebrow">ISYSA / CAPACITACIÓN</p>
+    return `<div class="page-head"><div><p class="eyebrow">ISYSA NÉBULA</p>
         <h1>${title}</h1><p>${description}</p></div>${action}</div>`;
 }
 
@@ -132,12 +141,34 @@ function peopleTable(list) {
 function home() {
     const evaluated = new Set(courses.filter(course => course.eval).map(course => course.id));
     const stats = [
-        [people.length, 'Colaboradores'], [courses.length, 'Ediciones de cursos'],
-        [records.filter(row => row.g === null && evaluated.has(row.c)).length, 'Calificaciones pendientes'],
-        [records.filter(row => row.certificate_id).length, 'Constancias adjuntas'],
+        [people.length, 'Colaboradores', 'users', 'colaboradores'],
+        [courses.length, 'Ediciones de cursos', 'book', 'cursos'],
+        [records.filter(row => row.g === null && evaluated.has(row.c)).length, 'Calificaciones pendientes', 'check', 'cursos'],
+        [records.filter(row => row.certificate_id).length, 'Constancias adjuntas', 'file', 'colaboradores'],
     ];
-    return head('Capacitación', 'Consulta el historial y da seguimiento a los resultados.') +
-        `<div class="stats">${stats.map(([count, label]) => `<div class="stat"><div class="stat-top">${label}</div><strong>${count}</strong></div>`).join('')}</div>
+    const tasks = [
+        ['cursos', 'check', 'Registrar resultados', 'Captura calificaciones y asistencia'],
+        ['colaboradores', 'users', 'Consultar colaboradores', 'Explora el historial y sus constancias'],
+        user.role === 'coordinador'
+            ? ['importaciones', 'upload', 'Importar reportes', 'Actualiza el padrón y las capacitaciones']
+            : ['matriz', 'grid', 'Consultar la matriz', 'Revisa resultados por persona y curso'],
+    ];
+    return `<section class="hero nebula-hero">
+        <div class="nebula-scene" aria-hidden="true"></div><div class="nebula-haze" aria-hidden="true"></div>
+        <div class="nebula-particles" aria-hidden="true"></div>
+        <div class="hero-content"><p class="eyebrow">TU EQUIPO, MÁS LEJOS</p>
+        <h1>El conocimiento<br><em>enciende el futuro.</em></h1>
+        <a href="#cursos" class="btn primary">Capturar calificaciones ${icon('arrow')}</a></div>
+        </section>
+        <div class="stats">${stats.map(([count, label, symbol, destination]) =>
+            `<a class="stat" href="#${destination}"><span class="stat-icon">${icon(symbol)}</span>
+            <div><strong>${count}</strong><span class="stat-label">${label}</span></div>
+            <span class="stat-arrow" aria-hidden="true">↗</span></a>`).join('')}</div>
+        <section class="work-section"><div class="section-heading"><p class="eyebrow">CONTINÚA DESDE AQUÍ</p>
+        <h2>Tu espacio de trabajo</h2></div><div class="quick-links">
+        ${tasks.map(([path, symbol, label, description]) =>
+            `<a class="quick-link" href="#${path}">${icon(symbol)}<div><strong>${label}</strong><small>${description}</small></div><span aria-hidden="true">→</span></a>`).join('')}
+        </div></section>
         <section class="panel"><div class="panel-title"><h2>Colaboradores</h2><a href="#colaboradores">Ver todos →</a></div>
         ${peopleTable(people.slice(0, 3))}</section>`;
 }
@@ -332,6 +363,9 @@ $('#login').addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.target;
     event.submitter.disabled = true;
+    form.setAttribute('aria-busy', 'true');
+    $('#login-submit span').textContent = 'Ingresando…';
+    $('#login-status').textContent = 'Validando tu acceso…';
     try {
         setSession(await api('login', 'POST', Object.fromEntries(new FormData(form))));
         form.reset();
@@ -340,6 +374,8 @@ $('#login').addEventListener('submit', async event => {
         toast(error.message);
     } finally {
         event.submitter.disabled = false;
+        form.removeAttribute('aria-busy');
+        $('#login-submit span').textContent = 'Entrar';
     }
 });
 
@@ -364,9 +400,72 @@ document.addEventListener('click', event => {
     if (profileTab) profile(Number(id), profileTab);
     if (auditPage) void loadAudit(Number(auditPage));
     if (button.matches('.close')) $('#detail').close();
-    if (button.id === 'menu') document.body.classList.toggle('nav-hidden');
+    if (button.id === 'menu') {
+        const mobile = window.matchMedia('(max-width: 760px)').matches;
+        document.body.classList.toggle(mobile ? 'nav-open' : 'nav-hidden');
+        syncNavigation();
+    }
+    if (button.id === 'menu-scrim') closeMobileNavigation();
     if (button.id === 'export') exportCSV();
 });
+
+function syncNavigation() {
+    const mobile = window.matchMedia('(max-width: 760px)').matches;
+    const open = mobile ? document.body.classList.contains('nav-open') : !document.body.classList.contains('nav-hidden');
+    $('#menu').setAttribute('aria-expanded', String(open));
+    $('#menu').setAttribute('aria-label', open ? 'Ocultar menú' : 'Mostrar menú');
+    $('#sidebar').inert = !open;
+    $('#menu-scrim').hidden = !mobile || !open;
+}
+
+function closeMobileNavigation() {
+    document.body.classList.remove('nav-open');
+    syncNavigation();
+}
+
+window.matchMedia('(max-width: 760px)').addEventListener('change', syncNavigation);
+window.addEventListener('hashchange', closeMobileNavigation);
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.body.classList.contains('nav-open')) {
+        closeMobileNavigation();
+        $('#menu').focus();
+    }
+});
+syncNavigation();
+
+$('#password-toggle').innerHTML = icon('eye');
+$('.search-icon').innerHTML = icon('search');
+$('#password-toggle').addEventListener('click', () => {
+    const input = $('#login-password');
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    $('#password-toggle').setAttribute('aria-pressed', String(visible));
+    $('#password-toggle').setAttribute('aria-label', visible ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    $('#password-toggle').innerHTML = icon(visible ? 'eyeOff' : 'eye');
+});
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let pausedMotion = reducedMotion.matches;
+try {
+    pausedMotion = pausedMotion || localStorage.getItem('nebula-motion') === 'paused';
+} catch {}
+function syncMotion() {
+    const paused = pausedMotion || reducedMotion.matches;
+    document.body.classList.toggle('motion-paused', paused);
+    $('#motion-toggle').setAttribute('aria-pressed', String(!paused));
+    $('#motion-toggle').textContent = paused ? 'Activar animación' : 'Pausar animación';
+    $('#motion-toggle').disabled = reducedMotion.matches;
+    $('#motion-toggle').title = reducedMotion.matches ? 'Movimiento reducido por la configuración de tu equipo' : '';
+}
+$('#motion-toggle').addEventListener('click', () => {
+    pausedMotion = !pausedMotion;
+    try {
+        localStorage.setItem('nebula-motion', pausedMotion ? 'paused' : 'playing');
+    } catch {}
+    syncMotion();
+});
+reducedMotion.addEventListener('change', syncMotion);
+syncMotion();
 
 document.addEventListener('input', event => {
     if (event.target.id === 'people-search') filterPeople();
