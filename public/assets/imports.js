@@ -12,12 +12,13 @@ function clearSirceReview() {
 }
 
 function sircePage() {
-    return head('Importaciones SIRCE', 'Carga los tres Excel y revisa los registros antes de guardarlos.') + `
+    return head('Importaciones SIRCE', 'Carga uno o varios Excel. Los cursos se vinculan al padrón existente por CURP.') + `
         <section class="panel course sirce-panel">
             <form class="catalog-form" id="sirce-upload">
-                <label>Base de colaboradores<input type="file" name="employees" accept=".xls,.xlsx" required></label>
-                <label>Reporte de Confianza<input type="file" name="confidence" accept=".xls,.xlsx" required></label>
-                <label>Reporte de Sindicato<input type="file" name="union" accept=".xls,.xlsx" required></label>
+                <p>Se lee únicamente la primera hoja. El aprovechamiento se interpreta sobre 100 y se convierte a la escala de 0 a 10. Las celdas vacías quedan pendientes.</p>
+                <label>Base de colaboradores (opcional)<input type="file" name="employees" accept=".xls,.xlsx"></label>
+                <label>Reporte de Confianza<input type="file" name="confidence" accept=".xls,.xlsx"></label>
+                <label>Reporte de Sindicato<input type="file" name="union" accept=".xls,.xlsx"></label>
                 <button class="btn primary" type="submit">Preparar revisión</button>
                 <span role="status" id="sirce-status"></span>
             </form>
@@ -76,9 +77,9 @@ function sirceReviewMarkup() {
         const total = review.summary;
         const excluded = review.excluded.map(row => `<tr>
             <td>${sirceSources[row.source]} · ${row.row}</td><td>${escapeHtml(row.label)}</td>
-            <td>${escapeHtml(row.curp)}</td><td>${row.status === 'conflicto' ? 'Conflicto' : 'Excluida'}</td></tr>`);
+            <td>${escapeHtml(row.curp)}</td><td>${escapeHtml(row.reason || (row.status === 'conflicto' ? 'Conflicto' : 'Excluida'))}</td></tr>`);
         return header + `<section class="panel course sirce-panel"><h2>Importación confirmada</h2>
-            <p>${total.employees_created} colaboradores, ${total.courses_created} cursos y ${total.editions_created} ediciones creados.</p>
+            <p>${total.employees_created + (total.padron_additions ?? 0)} colaboradores, ${total.courses_created} cursos y ${total.editions_created} ediciones creados.</p>
             <p>${total.participations_created} participaciones nuevas y ${total.participations_existing} vinculadas a registros existentes.</p>
             <p>${total.training_excluded} filas de capacitación excluidas y ${total.employee_conflicts} conflictos en el padrón.</p>
             ${total.training_excluded ? '<button class="btn primary" id="sirce-recover" type="button">Revisar cursos excluidos</button><p id="sirce-recover-status" role="status"></p>' : ''}
@@ -158,6 +159,7 @@ function sirceTrainingRow(row) {
         <td>${sirceSources[row.source]} · ${row.row}</td>
         <td>${escapeHtml(value.Curso_original)}<small class="sirce-source">${escapeHtml(value.Inicio)} al ${escapeHtml(value.Fin)}</small></td>
         <td>${identity}</td><td><small class="sirce-issues">${escapeHtml(row.issues.join(' · ')) || (continuation ? 'Curso del mismo colaborador' : 'Coincidencia por CURP')}</small>
+        ${value.Calificacion != null ? `<small class="sirce-source">Calificación: ${escapeHtml(value.Calificacion)} / 10 (origen: ${escapeHtml(value.Calificacion_original)} / 100)</small>` : ''}
         <small class="sirce-source" data-sirce-existing></small></td>
         </tr>`;
 }

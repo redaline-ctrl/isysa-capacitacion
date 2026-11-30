@@ -14,11 +14,19 @@ final class TrainingController
         return DB::transaction(function () {
             return [
                 'people' => DB::table('employees')->orderBy('name')
-                    ->get(['id', 'employee_key as key', 'name', 'department as dept', 'staff_group as group', 'job_title as role']),
+                    ->get()->map(fn ($p) => [
+                        'id' => $p->id, 'key' => $p->employee_key, 'name' => $p->name, 'dept' => $p->department,
+                        'group' => $p->staff_group, 'role' => $p->job_title, 'curp' => $p->curp, 'active' => (bool) $p->active,
+                        'revision' => CatalogController::revision($p, CatalogController::EMPLOYEE_FIELDS),
+                    ]),
                 'catalog' => DB::table('courses')->orderBy('name')->get(['id', 'name']),
                 'courses' => DB::table('course_editions as e')->join('courses as c', 'c.id', '=', 'e.course_id')
                     ->orderByDesc('e.start_date')->orderBy('e.id')
-                    ->get(['e.id', 'c.name', 'e.start_date as date', 'e.end_date as end', 'e.requires_evaluation as eval', 'e.instructor']),
+                    ->get(['e.*', 'c.name'])->map(fn ($e) => [
+                        'id' => $e->id, 'name' => $e->name, 'date' => $e->start_date, 'end' => $e->end_date,
+                        'eval' => $e->requires_evaluation, 'instructor' => $e->instructor, 'hours' => $e->duration_hours,
+                        'revision' => CatalogController::revision($e, CatalogController::EDITION_FIELDS),
+                    ]),
                 'records' => DB::table('participations as p')
                     ->leftJoin('certificates as f', function ($join) {
                         $join->on('f.participation_id', '=', 'p.id')->whereNull('f.superseded_at');
@@ -46,7 +54,7 @@ final class TrainingController
         ])['results'];
 
         DB::transaction(function () use ($request, $edition, $results) {
-            $course = DB::table('course_editions')->where('id', $edition)->first();
+            $course = DB::table('course_editions')->where('id', $edition)->lockForUpdate()->first();
             abort_unless($course, 404);
             $rows = DB::table('participations')->where('edition_id', $edition)
                 ->whereIn('id', array_column($results, 'id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');

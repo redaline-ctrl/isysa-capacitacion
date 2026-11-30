@@ -128,7 +128,18 @@ function badge(record, course) {
 
 function personCell(person) {
     return `<div class="person"><span class="initials">${escapeHtml(initials(person.name))}</span>
-        <div><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.key)}</small></div></div>`;
+        <div><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.key.startsWith('PENDIENTE-') ? 'Clave pendiente' : person.key)}</small>
+        ${person.active === false ? '<small>Dado de baja</small>' : ''}
+        ${personIssues(person).length ? '<small class="pending-data">Datos por completar</small>' : ''}</div></div>`;
+}
+
+function personIssues(person) {
+    return [!person.key || person.key.startsWith('PENDIENTE-') ? 'Clave laboral' : '',
+        !person.dept ? 'Departamento' : '', !person.role ? 'Puesto' : '', !person.curp ? 'CURP' : ''].filter(Boolean);
+}
+
+function editionIssues(course) {
+    return [!course.instructor ? 'Instructor pendiente' : '', !course.hours ? 'Duración pendiente' : ''].filter(Boolean);
 }
 
 function peopleTable(list) {
@@ -164,6 +175,8 @@ function home() {
             `<a class="stat" href="#${destination}"><span class="stat-icon">${icon(symbol)}</span>
             <div><strong>${count}</strong><span class="stat-label">${label}</span></div>
             <span class="stat-arrow" aria-hidden="true">↗</span></a>`).join('')}</div>
+        ${(people.some(p => personIssues(p).length) || courses.some(c => editionIssues(c).length)) ?
+            `<p class="notice">Datos por completar: ${people.filter(p => personIssues(p).length).length} colaboradores y ${courses.filter(c => editionIssues(c).length).length} ediciones. Revisa sus perfiles para completar la información.</p>` : ''}
         <section class="work-section"><div class="section-heading"><p class="eyebrow">CONTINÚA DESDE AQUÍ</p>
         <h2>Tu espacio de trabajo</h2></div><div class="quick-links">
         ${tasks.map(([path, symbol, label, description]) =>
@@ -177,11 +190,14 @@ const option = (value, label) => `<option value="${escapeHtml(value)}">${escapeH
 
 function collaborators() {
     const options = key => [...new Set(people.map(person => person[key]))].sort().map(value => option(value, value)).join('');
-    return head('Colaboradores', 'Busca por nombre o clave y consulta el historial de cada persona.') +
+    return head('Colaboradores', 'Consulta el historial, el estado y los datos pendientes de cada persona.',
+        user.role === 'coordinador' ? '<button class="btn primary" data-add-person>Agregar colaborador</button>' : '') +
         `<div class="toolbar"><input class="field" id="people-search" aria-label="Buscar en colaboradores" placeholder="Nombre o clave"
         value="${escapeHtml($('#global-search').value)}">
         <select id="group-filter" aria-label="Filtrar por grupo"><option value="">Todos los grupos</option>${options('group')}</select>
         <select id="dept-filter" aria-label="Filtrar por departamento"><option value="">Todos los departamentos</option>${options('dept')}</select>
+        <select id="status-filter" aria-label="Filtrar por estado"><option value="active">Activos</option><option value="inactive">Dados de baja</option><option value="all">Todos</option></select>
+        <select id="pending-filter" aria-label="Filtrar datos pendientes"><option value="all">Todos los datos</option><option value="pending">Datos por completar</option></select>
         <span id="people-count" class="count"></span></div><section class="panel" id="people-table"></section>`;
 }
 
@@ -189,8 +205,12 @@ function filterPeople() {
     const query = normalize($('#people-search').value.trim());
     const group = $('#group-filter').value;
     const department = $('#dept-filter').value;
+    const status = $('#status-filter').value;
+    const pending = $('#pending-filter').value;
     const filtered = people.filter(person => normalize(person.name + ' ' + person.key).includes(query) &&
-        (!group || person.group === group) && (!department || person.dept === department));
+        (!group || person.group === group) && (!department || person.dept === department) &&
+        (status === 'all' || (status === 'inactive' ? person.active === false : person.active !== false)) &&
+        (pending !== 'pending' || personIssues(person).length));
     $('#people-table').innerHTML = peopleTable(filtered);
     $('#people-count').textContent = `${filtered.length} colaboradores`;
 }
@@ -199,7 +219,8 @@ function coursePage() {
     return head('Cursos y ediciones', 'Abre una edición para registrar resultados.') +
         `<div class="course-list">${courses.map(course => `<section class="panel course">
         <p class="eyebrow">${course.eval ? 'CON EVALUACIÓN · MÍNIMO 6' : 'SIN EVALUACIÓN'}</p>
-        <h2>${escapeHtml(course.name)}</h2><p>${editionDates(course)}</p><p>${escapeHtml(course.instructor)}</p>
+        <h2>${escapeHtml(course.name)}</h2><p>${editionDates(course)}</p><p>${escapeHtml(course.instructor || 'Instructor pendiente')}</p>
+        ${editionIssues(course).length ? `<p class="pending-data">${editionIssues(course).join(' · ')}</p>` : ''}
         <div class="course-bottom"><span class="count">${records.filter(row => row.c === course.id).length} participantes</span>
         <button class="btn" data-course="${course.id}">Abrir edición →</button></div></section>`).join('') ||
         '<p class="notice">Aún no hay ediciones registradas.</p>'}</div>`;
@@ -229,8 +250,8 @@ function profile(id, tab = 'courses') {
     const rows = records.filter(row => row.p === id);
     const tabs = [['courses', 'Capacitaciones'], ['docs', 'Constancias']].map(([key, label]) =>
         `<button class="${key === tab ? 'active' : ''}" data-profile-tab="${key}" data-id="${id}">${label}</button>`).join('');
-    const metadata = [['Clave', person.key], ['Departamento', person.dept], ['Grupo', person.group], ['Puesto', person.role]]
-        .map(([label, value]) => `<div><span>${label}</span>${escapeHtml(value)}</div>`).join('');
+    const metadata = [['Clave', person.key.startsWith('PENDIENTE-') ? '' : person.key], ['CURP', person.curp], ['Departamento', person.dept], ['Grupo', person.group], ['Puesto', person.role], ['Estado', person.active === false ? 'Dado de baja' : 'Activo']]
+        .map(([label, value]) => `<div><span>${label}</span>${escapeHtml(value || 'Pendiente de completar')}</div>`).join('');
     const content = tab === 'courses'
         ? table(['Curso', 'Fecha', 'Asistencia', 'Resultado'], rows.map(row => {
             const course = courses.find(entry => entry.id === row.c);
@@ -245,7 +266,38 @@ function profile(id, tab = 'courses') {
                 <input class="file-control" type="file" accept="application/pdf,.pdf" data-pdf="${row.id}" data-person-id="${id}"></label></div>`;
         }).join('') || '<p class="notice">Sin participaciones registradas.</p>';
     openDialog(`<p class="eyebrow">PERFIL DEL COLABORADOR</p><h1>${escapeHtml(person.name)}</h1>
+        ${user.role === 'coordinador' ? `<p><button class="btn" data-edit-person="${id}">Editar colaborador</button></p>` : ''}
+        ${personIssues(person).length ? `<p class="notice">Falta completar: ${personIssues(person).join(', ')}.</p>` : ''}
         <div class="profile-meta">${metadata}</div><div class="tabs">${tabs}</div>${content}`);
+}
+
+function editPerson(id) {
+    const p = people.find(item => item.id === id);
+    const input = (name, label, value, attrs = '') => `<label>${label}<input class="field" name="${name}" value="${escapeHtml(value ?? '')}" ${attrs}></label>`;
+    openDialog(`<h1>${p ? 'Editar' : 'Agregar'} colaborador</h1>
+        <form class="catalog-form" ${p ? `data-edit-catalog="employees" data-record="${id}" data-revision="${p.revision}"` : 'data-catalog="employees"'}>
+        ${input('employee_key', 'Clave laboral', p?.key, 'required maxlength="40"')}
+        ${p?.key.startsWith('PENDIENTE-') ? '<p class="notice">La clave actual es provisional. Reemplázala por la clave laboral cuando la tengas.</p>' : ''}
+        ${input('name', 'Nombre completo', p?.name, 'required maxlength="200"')}
+        ${input('curp', 'CURP', p?.curp, 'required minlength="18" maxlength="18"')}
+        ${input('department', 'Departamento', p?.dept, `${p ? '' : 'required'} maxlength="160"`)}
+        ${input('job_title', 'Puesto', p?.role, `${p ? '' : 'required'} maxlength="200"`)}
+        <label>Grupo<select name="staff_group" required>${['Confianza','Sindicato'].map(g => `<option ${p?.group === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+        ${p ? `<label>Estado<select name="active"><option value="1" ${p.active ? 'selected' : ''}>Activo</option><option value="0" ${!p.active ? 'selected' : ''}>Dado de baja</option></select></label><p>La baja conserva el historial de capacitación y las constancias.</p>` : ''}
+        <button class="btn primary" type="submit">Guardar colaborador</button><button class="btn ${p ? '' : 'close'}" type="button" ${p ? `data-person="${id}"` : ''}>Cancelar</button></form>`);
+}
+
+function editEdition(id) {
+    const c = courses.find(item => item.id === id);
+    openDialog(`<h1>Editar edición</h1><h2>${escapeHtml(c.name)}</h2>
+        <form class="catalog-form" data-edit-catalog="editions" data-record="${id}" data-revision="${c.revision}">
+        <label>Fecha inicial<input class="field" name="start_date" type="date" required value="${c.date}"></label>
+        <label>Fecha final<input class="field" name="end_date" type="date" required value="${c.end}"></label>
+        <label>Instructor<input class="field" name="instructor" maxlength="200" value="${escapeHtml(c.instructor ?? '')}"></label>
+        <label>Duración en horas<input class="field" name="duration_hours" type="number" min="0.01" max="99999.99" step="0.01" value="${c.hours ?? ''}"></label>
+        <label>Requiere evaluación<select name="requires_evaluation"><option value="1" ${c.eval ? 'selected' : ''}>Sí</option><option value="0" ${!c.eval ? 'selected' : ''}>No</option></select></label>
+        <p>Las fechas y el instructor corresponden a todos los participantes de esta edición.</p>
+        <button class="btn primary" type="submit">Guardar edición</button><button class="btn" type="button" data-course="${id}">Cancelar</button></form>`);
 }
 
 function openCourse(id) {
@@ -263,6 +315,9 @@ function openCourse(id) {
     });
     openDialog(`<p class="eyebrow">EDICIÓN DE CURSO</p><h1>${escapeHtml(course.name)}</h1>
         <p>${editionDates(course)} ${escapeHtml(course.instructor ?? '')}</p>
+        ${user.role === 'coordinador' ? `<p><button class="btn" data-edit-edition="${id}">Editar edición</button></p>` : ''}
+        ${editionIssues(course).length ? `<p class="notice">${editionIssues(course).join(' · ')}. ${user.role === 'coordinador' ? 'Puedes completarlo en Editar edición.' : 'Solicita al coordinador completar los datos.'}</p>` : ''}
+        <p>${rows.filter(r => r.attendance === 'sin_capturar').length} asistencias pendientes${course.eval ? ` · ${rows.filter(r => r.g === null).length} calificaciones pendientes` : ''}.</p>
         <div class="notice">${course.eval ? 'Calificaciones de 0 a 10. Se aprueba desde 6. Deja el campo vacío si falta capturar la nota.' : 'Captura la asistencia de esta edición.'}</div>
         <form id="grades" data-edition="${id}">
         ${table(['Participante', 'Asistencia', 'Calificación', 'Resultado'], fields, 'Aún no hay participantes.')}
@@ -289,7 +344,7 @@ function catalogPage() {
             field('instructor', 'Instructor', 'maxlength="200"') +
             field('duration_hours', 'Horas', 'type="number" min="0.01" step="0.01" max="99999.99"') + evaluation)}
         ${form('participations', 'Nueva participación',
-            select('employee_id', 'Colaborador', people.map(person => option(person.id, person.name + ' · ' + person.key)).join('')) +
+            select('employee_id', 'Colaborador', people.filter(person => person.active !== false).map(person => option(person.id, person.name + ' · ' + person.key)).join('')) +
             select('edition_id', 'Edición', courses.map(course => option(course.id, course.name + ' · ' + editionDates(course))).join('')))}
         </div>`;
 }
@@ -407,6 +462,9 @@ document.addEventListener('click', event => {
     }
     if (button.id === 'menu-scrim') closeMobileNavigation();
     if (button.id === 'export') exportCSV();
+    if (button.hasAttribute('data-add-person')) editPerson(null);
+    if (button.dataset.editPerson) editPerson(Number(button.dataset.editPerson));
+    if (button.dataset.editEdition) editEdition(Number(button.dataset.editEdition));
 });
 
 function syncNavigation() {
@@ -480,7 +538,7 @@ document.addEventListener('input', event => {
 
 document.addEventListener('change', async event => {
     const input = event.target;
-    if (['group-filter', 'dept-filter'].includes(input.id)) filterPeople();
+    if (['group-filter', 'dept-filter', 'status-filter', 'pending-filter'].includes(input.id)) filterPeople();
     if (!input.dataset.pdf || !input.files[0]) return;
     const file = input.files[0];
     if (file.size > 15 * 1024 * 1024) {
@@ -506,14 +564,20 @@ document.addEventListener('change', async event => {
 
 document.addEventListener('submit', async event => {
     const form = event.target;
-    if (form.id !== 'grades' && !form.dataset.catalog) return;
+    if (form.id !== 'grades' && !form.dataset.catalog && !form.dataset.editCatalog) return;
     event.preventDefault();
     const button = event.submitter;
     button.disabled = true;
     const edition = Number(form.dataset.edition);
+    let savedPerson = null;
     try {
-        if (form.dataset.catalog) {
-            await api(`catalog/${form.dataset.catalog}`, 'POST', Object.fromEntries(new FormData(form)));
+        if (form.dataset.editCatalog) {
+            await api(`catalog/${form.dataset.editCatalog}/${form.dataset.record}`, 'PUT',
+                {...Object.fromEntries(new FormData(form)), revision: form.dataset.revision});
+            if (form.dataset.editCatalog === 'employees') savedPerson = Number(form.dataset.record);
+        } else if (form.dataset.catalog) {
+            const saved = await api(`catalog/${form.dataset.catalog}`, 'POST', Object.fromEntries(new FormData(form)));
+            if (form.dataset.catalog === 'employees' && $('#detail').open) savedPerson = saved.id;
         } else {
             const results = records.filter(row => row.c === edition).map(row => {
                 const raw = form.elements[`grade-${row.id}`]?.value;
@@ -528,6 +592,8 @@ document.addEventListener('submit', async event => {
         }
         await loadTraining();
         if (edition && form.isConnected && $('#detail').open) openCourse(edition);
+        if (savedPerson && $('#detail').open) profile(savedPerson);
+        if (form.dataset.editCatalog === 'editions' && $('#detail').open) openCourse(Number(form.dataset.record));
         toast('Cambios guardados.');
     } catch (error) {
         if (error.status === 409 && edition) {

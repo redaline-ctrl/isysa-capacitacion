@@ -21,6 +21,14 @@
 
 ## Importación de SIRCE
 
+### Tabla compacta y edición de registros
+
+- Seis pruebas del analizador verifican encabezados por nombre, columnas reordenadas, primera hoja, fechas de Excel, aprovechamiento sobre 100 y distinción entre cero, vacío y notas inválidas.
+- En una base MySQL aislada se comprobó la carga de un único reporte sin volver a subir el padrón. Se importaron notas 100, 95, 10 y 0 como 10, 9.5, 1 y 0; el campo vacío quedó sin capturar y 101 se excluyó para revisión. Repetir el archivo reutilizó el lote.
+- Por HTTP se verificaron permisos de coordinación, conflictos al guardar revisiones desactualizadas, edición de instructor y duración, y rechazo de quitar la evaluación cuando ya hay calificaciones.
+- Se probó la baja y reactivación de un colaborador sin perder su historial, el rechazo de nuevas inscripciones estando inactivo y el guardado de datos laborales pendientes.
+- Se revisaron en la interfaz los perfiles y sus cursos, la edición de colaboradores y ediciones, los filtros de estado y datos pendientes y el resumen de importación confirmada. No se usaron cambios de prueba en los registros reales.
+
 - Se probaron un padrón `.xlsx`, reportes `.xls` y fechas nativas de Excel con archivos ficticios. El analizador pasó cuatro pruebas unitarias.
 - En Apache y MySQL de Laragon se comprobó el acceso exclusivo de coordinación, el rechazo de encabezados incorrectos y la revisión de filas con identidad pendiente, grupo diferente, CURP sin coincidencia y fechas inválidas.
 - Se asignó una CURP de forma explícita, se vinculó una edición existente, se creó una edición con evaluación definida y se consultaron las filas excluidas después de confirmar.

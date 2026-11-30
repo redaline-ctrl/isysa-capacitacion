@@ -32,16 +32,17 @@ def main():
     parser.add_argument('union')
     args = parser.parse_args()
     try:
-        base = checked(args.employees, lambda: employee_rows(args.employees))
-        base['Fila_Excel'] = base.index + 2
+        base = checked(args.employees, lambda: employee_rows(args.employees)) if args.employees != '-' else None
+        if base is not None:
+            base['Fila_Excel'] = base.index + 2
         reports = [
-            checked(path, lambda: training(path, group, review=True)).to_dict('records')
+            checked(path, lambda: training(path, group, review=True)).to_dict('records') if path != '-' else []
             for path, group in [(args.confidence, 'CONFIANZA'), (args.union, 'SINDICATO')]
         ]
     except (ValueError, OSError, BadZipFile, InvalidFileException, XLRDError) as error:
         print(str(error), file=sys.stderr)
         return 2
-    print(json.dumps([base.to_dict('records'), *reports], ensure_ascii=False))
+    print(json.dumps([base.to_dict('records') if base is not None else [], *reports], ensure_ascii=False, allow_nan=False))
     return 0
 
 

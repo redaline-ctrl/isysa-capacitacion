@@ -20,12 +20,17 @@ final class SirceController
 
     public function upload(Request $request, SirceImport $import)
     {
-        $rules = array_fill_keys(self::FILES, 'bail|required|file|max:10240|extensions:xls,xlsx');
+        $rules = array_fill_keys(self::FILES, 'bail|nullable|file|max:10240|extensions:xls,xlsx');
         $files = $request->validate($rules);
+        abort_unless(collect(self::FILES)->contains(fn ($field) => $request->hasFile($field)), 422, 'Selecciona al menos un Excel.');
         $sources = [];
         $paths = [];
         foreach (self::FILES as $field) {
-            $file = $files[$field];
+            $file = $files[$field] ?? null;
+            if (!$file) {
+                $paths[] = '-';
+                continue;
+            }
             $paths[] = $file->getPathname();
             $sources[$field] = [
                 'filename' => mb_substr($file->getClientOriginalName(), 0, 255),
@@ -33,7 +38,7 @@ final class SirceController
             ];
         }
 
-        $hash = hash('sha256', implode('', array_column($sources, 'sha256')));
+        $hash = hash('sha256', json_encode(array_map(fn ($source) => $source['sha256'], $sources), JSON_THROW_ON_ERROR));
         $existing = $this->findBatch($hash);
         if ($existing) {
             return response()->json(['id' => $existing->id]);
@@ -63,7 +68,7 @@ final class SirceController
             }
             $userId = $request->user()->id;
             $id = DB::table('import_batches')->insertGetId([
-                'filename' => $sources['employees']['filename'], 'sha256' => $hash,
+                'filename' => reset($sources)['filename'], 'sha256' => $hash,
                 'status' => 'revision', 'uploaded_by' => $userId,
             ]);
             $rows = [[

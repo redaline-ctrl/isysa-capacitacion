@@ -2,7 +2,7 @@
 
 Aplicación interna de RH para consultar colaboradores, registrar capacitaciones y resguardar constancias. Laravel y MySQL guardan los cambios en una base central.
 
-- **Coordinación** puede dar de alta colaboradores, cursos, ediciones y participaciones, capturar resultados, adjuntar constancias y consultar la bitácora.
+- **Coordinación** puede dar de alta y editar colaboradores y ediciones, gestionar el estado activo o de baja, registrar cursos y participaciones, capturar resultados, adjuntar constancias y consultar la bitácora.
 - **Captura** puede consultar el historial y la matriz, registrar calificaciones y asistencia, y adjuntar o reemplazar constancias de las participaciones registradas.
 - Las calificaciones van de 0 a 10 con hasta un decimal. La nota de aprobación es 6. El campo vacío conserva el estado «Sin capturar».
 
@@ -51,10 +51,10 @@ SIRCE_PYTHONPATH="C:/laragon/www/ISYSA-Capacitacion/storage/private/sirce-python
 
 Si la configuración de Laravel estaba en caché, ejecuta `php artisan config:clear`. Para permitir tres archivos de hasta 10 MB, configura `upload_max_filesize` en al menos 10 MB y `post_max_size` en al menos 32 MB.
 
-1. Entra con la cuenta de coordinación y abre **Importaciones**. Carga el padrón y los reportes de Confianza y Sindicato en formato `.xls` o `.xlsx`.
+1. Entra con la cuenta de coordinación y abre **Importaciones**. Puedes cargar un solo reporte de Confianza o Sindicato, un padrón, o varios archivos en formato `.xls` o `.xlsx`. Se lee únicamente la primera hoja. Los encabezados identifican las columnas tanto en el formato SIRCE extendido como en una tabla compacta.
 2. Revisa las altas del padrón y las observaciones de cada participación. Si un curso aparece en una fila consecutiva con CURP y nombre vacíos, se toma la identidad de quien inicia ese bloque del reporte. Puedes revisar o corregir la asignación. Una fila separadora o una identidad incompleta interrumpe el bloque.
 3. Revisa el resumen de altas, participaciones listas y pendientes. El sistema reutiliza ediciones reconocidas y propone crear las nuevas con captura de calificación habilitada. En **Ver ediciones propuestas** puedes cambiar el destino o indicar que una edición nueva no se evalúa. Completa los casos ambiguos en **Ediciones por revisar** si quieres incluirlos en el lote.
-4. Pulsa **Confirmar registros listos**. Las calificaciones nuevas quedan vacías y se conservan los resultados y documentos existentes. El sistema registra los nombres y hashes de los archivos, los números de fila y las decisiones en la base de datos. Una segunda carga de los mismos archivos abre el mismo lote. En un lote confirmado, usa **Revisar cursos excluidos** para retomar las participaciones pendientes.
+4. Pulsa **Confirmar registros listos**. Una columna de **APROVECHAMIENTO** se interpreta en escala de 0 a 100, con valores enteros, y se convierte a 0–10. Los campos vacíos quedan sin capturar y no se deduce asistencia. Las notas inválidas se señalan para revisión. Los resultados y documentos existentes se conservan; una nota importada distinta de un resultado existente requiere resolver el conflicto. El sistema registra archivos, hashes, filas y decisiones. Repetir los mismos archivos en los mismos tipos de reporte reutiliza el lote. En un lote confirmado, usa **Revisar cursos excluidos** para retomar las participaciones pendientes.
 
 El analizador local sigue disponible para generar un reporte de revisión:
 

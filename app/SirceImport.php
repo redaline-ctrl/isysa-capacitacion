@@ -44,6 +44,7 @@ final class SirceImport
                     'source' => $source['source'], 'row' => $source['row'], 'curp' => $values['CURP'],
                     'label' => $values['Curso_original'] ?? $values['Nombre'],
                     'status' => $row->review_status,
+                    'reason' => $source['exclusion_reason'] ?? null,
                 ];
             })->values()->all();
             return $review + ['summary' => $metadata['summary'], 'excluded' => $excluded];
@@ -86,6 +87,9 @@ final class SirceImport
             $curp = $values['CURP'] ?: (isset($identities[$inherited]) ? $inherited : '');
             $known = $identities[$curp] ?? null;
             $issues = $this->trainingIssues($values, $known);
+            if (!empty($row['exclusion_reason'])) {
+                $issues[] = $row['exclusion_reason'];
+            }
             $usable = $issues === [];
             if ($usable && $curp === '') {
                 $issues[] = 'Identidad pendiente';
@@ -338,6 +342,9 @@ final class SirceImport
         if ($values['Curso'] === '') {
             $issues[] = 'Curso vacío';
         }
+        if ($values['Calificacion_invalida'] ?? false) {
+            $issues[] = 'Aprovechamiento inválido: usa un entero de 0 a 100';
+        }
         if (mb_strlen($values['Curso']) > 255 || mb_strlen($values['Instructor']) > 200) {
             $issues[] = 'Curso o instructor demasiado largo';
         }
@@ -393,7 +400,8 @@ final class SirceImport
             'training_excluded' => count($byId) - count($decisions['rows']),
             'employee_conflicts' => 0,
         ];
-        $employeeIds = DB::table('employees')->where('active', true)->get(['id', 'curp'])
+        $employeeData = DB::table('employees')->where('active', true)->get()->keyBy('id');
+        $employeeIds = $employeeData->values()
             ->mapWithKeys(fn ($row) => [strtoupper($row->curp) => $row->id])->all();
         foreach ($review['employees'] as $row) {
             $value = $row['values'];
@@ -409,6 +417,7 @@ final class SirceImport
                     'job_title' => $value['Puesto'],
                 ]);
                 $summary['employees_created']++;
+                $employeeData[$employeeIds[$value['CURP']]] = DB::table('employees')->where('id', $employeeIds[$value['CURP']])->first();
             }
             $summary['employee_conflicts'] += (int) ($status === 'conflicto');
             DB::table('import_rows')->where('id', $row['id'])->update(['review_status' => $status]);
@@ -420,12 +429,25 @@ final class SirceImport
             $session = $review['sessions'][$key];
             $choice = $decisions['sessions'][$key] ?? [];
             $editionId = $this->destination($session, $choice, $courses, $editions, $createdCourses, $summary);
+            DB::table('course_editions')->where('id', $editionId)->lockForUpdate()->first();
             foreach ($participants as $id => $curp) {
                 $row = $byId[$id];
                 $pair = ['employee_id' => $employeeIds[$curp], 'edition_id' => $editionId];
-                $existing = DB::table('participations')->where($pair)->value('id');
+                $prior = DB::table('participations')->where($pair)->lockForUpdate()->first();
+                $existing = $prior?->id;
+                $grade = $row['values']['Calificacion'] ?? null;
+                if ($grade !== null) {
+                    abort_unless(is_numeric($grade) && $grade >= 0 && $grade <= 10, 422, 'Calificación importada inválida.');
+                    abort_unless(DB::table('course_editions')->where('id', $editionId)->value('requires_evaluation'), 422,
+                        'La edición contiene calificaciones y debe tener evaluación.');
+                    abort_if($prior && ($prior->grade === null || (float) $prior->grade !== (float) $grade), 409,
+                        'La participación ya existe con otro resultado. Revisa la calificación antes de importar.');
+                }
+                $employee = $employeeData[$pair['employee_id']];
                 $participation = $existing ?? DB::table('participations')->insertGetId(
-                    $pair + ['group_at_training' => $this->group($session['group'])]
+                    $pair + ['group_at_training' => $employee->staff_group,
+                        'department_at_training' => $employee->department ?: null,
+                        'job_at_training' => $employee->job_title ?: null, 'grade' => $grade]
                 );
                 $summary[$existing ? 'participations_existing' : 'participations_created']++;
                 unset($row['id'], $row['issues'], $row['usable'], $row['selected'], $row['effective_curp'], $row['continuation']);

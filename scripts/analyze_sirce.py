@@ -2,6 +2,7 @@
 import argparse
 import json
 import re
+import unicodedata
 from pathlib import Path
 import pandas as pd
 
@@ -31,14 +32,16 @@ def dates(values):
 
 def training(path, group, carry_forward=False, review=False):
     raw = pd.read_excel(path, sheet_name=0, header=None, dtype=str)
-    candidates = [i for i in range(len(raw)) if clean(raw.iat[i, 1]) == 'CURP'] if raw.shape[1] > 14 else []
+    key = lambda v: ''.join(c for c in unicodedata.normalize('NFD', clean(v)) if not unicodedata.combining(c))
+    candidates = [i for i in range(len(raw)) if any(key(v) == 'CURP' for v in raw.iloc[i])]
     if len(candidates) != 1:
         raise ValueError('No se encontró un encabezado SIRCE único. Revisar formato.')
     header = candidates[0]
-    expected = {3: 'NOMBRE DEL TRABAJADOR', 7: 'NOMBRE DEL CURSO', 10: 'FECHA DE INICIO', 11: 'FECHA DE TÉRMINO', 14: 'NOMBRE DEL AGENTE CAPACITADOR'}
-    if any(clean(raw.iat[header, col]) != value for col, value in expected.items()):
-        raise ValueError('Las columnas del reporte cambiaron. Revisar antes de continuar.')
-    data = raw.iloc[header + 1:, [1, 3, 7, 10, 11, 14]].copy()
+    labels = ['CURP', 'NOMBRE DEL TRABAJADOR', 'NOMBRE DEL CURSO', 'FECHA DE INICIO', 'FECHA DE TERMINO', 'NOMBRE DEL AGENTE CAPACITADOR']
+    headers = [key(v) for v in raw.iloc[header]]
+    if any(headers.count(label) != 1 for label in labels):
+        raise ValueError('Faltan encabezados o hay columnas repetidas en el reporte.')
+    data = raw.iloc[header + 1:, [headers.index(label) for label in labels]].copy()
     data.columns = FIELDS
     source_course = data['Curso'].fillna('').astype(str)
     data['Fila_Excel'] = data.index + 1
@@ -62,6 +65,15 @@ def training(path, group, carry_forward=False, review=False):
         data['Curso_original'] = source_course
         data['Inicio_ISO'] = start.dt.strftime('%Y-%m-%d').fillna('')
         data['Fin_ISO'] = end.dt.strftime('%Y-%m-%d').fillna('')
+        grade_cols = [i for i, label in enumerate(headers) if label.startswith('APROVECHAMIENTO')]
+        if len(grade_cols) > 1:
+            raise ValueError('Hay varias columnas de aprovechamiento. Conserva una sola columna de resultados.')
+        original = raw.iloc[:, grade_cols[0]].reindex(data.index).fillna('').astype(str).str.strip() if grade_cols else pd.Series('', index=data.index)
+        numeric = pd.to_numeric(original, errors='coerce')
+        data['Calificacion_original'] = original
+        data['Calificacion_invalida'] = original.ne('') & (numeric.isna() | numeric.lt(0) | numeric.gt(100) | numeric.mod(1).ne(0))
+        data['Calificacion'] = numeric.div(10).where(~data.Calificacion_invalida).map(lambda n: None if pd.isna(n) else float(n)).astype(object)
+        data.loc[numeric.isna() | data.Calificacion_invalida, 'Calificacion'] = None
     return data
 
 def analyze(base, confidence, union, carry_forward=False):

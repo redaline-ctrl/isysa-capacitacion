@@ -56,4 +56,34 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(review.iloc[1].Curso, '')
             self.assertEqual(review.iloc[1].Nombre_SIRCE, 'NOMBRE SIN CURP')
 
+    def test_flat_report_reads_first_sheet_and_preserves_empty_grades(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'flat.xlsx'
+            headers = ['CURP', 'Nombre del trabajador', 'Nombre del curso', 'Fecha de inicio',
+                       'Fecha de término', 'Nombre del agente capacitador', 'APROVECHAMIENTO BPM´S']
+            rows = [['AAAA000101HDFBBB01', 'PERSONA DEMO', 'BPM', '12/02/2026', '12/02/2026', '', n]
+                    for n in [100, 95, 10, 0, None, 101, 'texto', 95.5]]
+            with pd.ExcelWriter(path) as writer:
+                pd.DataFrame(rows, columns=headers).to_excel(writer, index=False, sheet_name='Principal')
+                pd.DataFrame(rows, columns=headers).to_excel(writer, index=False, sheet_name='Copia')
+            review = a.training(path, 'CONFIANZA', review=True)
+            self.assertEqual(len(review), 8)
+            self.assertEqual(review.Calificacion.iloc[:4].tolist(), [10, 9.5, 1, 0])
+            self.assertIsNone(review.Calificacion.iloc[4])
+            self.assertEqual(review.Calificacion_invalida.tolist(), [False] * 5 + [True] * 3)
+            self.assertTrue(review.Instructor.eq('').all())
+            self.assertEqual(review.iloc[0].Fila_Excel, '2')
+
+    def test_reordered_columns_are_read_by_header(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'reordered.xlsx'
+            pd.DataFrame([['CURSO', 'PERSONA DEMO', '12/02/2026', 'CURP-DEMO', '', '12/02/2026']],
+                         columns=['Nombre del curso', 'Nombre del trabajador', 'Fecha de término',
+                                  'CURP', 'Nombre del agente capacitador', 'Fecha de inicio']).to_excel(path, index=False)
+            row = a.training(path, 'CONFIANZA', review=True).iloc[0]
+            self.assertEqual(row.Curso, 'CURSO')
+            self.assertEqual(row.CURP, 'CURP-DEMO')
+            self.assertEqual(row.Inicio_ISO, '2026-02-12')
+            self.assertIsNone(row.Calificacion)
+
 if __name__ == '__main__': unittest.main()

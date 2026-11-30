@@ -42,6 +42,8 @@ Route::prefix('api')->group(function () {
         Route::get('certificates/{certificate}', [TrainingController::class, 'download'])->whereNumber('certificate')->block(15, 15);
 
         Route::middleware(RequireAccess::class.':coordinador')->group(function () {
+            Route::put('catalog/{catalog}/{id}', [CatalogController::class, 'update'])
+                ->whereIn('catalog', ['employees', 'editions'])->whereNumber('id')->block(15, 15);
             Route::post('catalog/{catalog}', [CatalogController::class, 'store'])
                 ->whereIn('catalog', ['employees', 'courses', 'editions', 'participations'])->block(15, 15);
             Route::get('audit', [CatalogController::class, 'audit'])->block(15, 15);

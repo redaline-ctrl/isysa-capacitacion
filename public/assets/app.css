@@ -332,3 +332,4 @@ body.nav-hidden .workspace { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+.pending-data { color: #f4cf8b; font-size: 12px; }
