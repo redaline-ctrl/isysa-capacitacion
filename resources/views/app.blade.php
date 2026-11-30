@@ -58,7 +58,6 @@
             </a>
             <div class="nav-label">ESPACIO DE RECURSOS HUMANOS</div>
             <nav aria-label="Navegación principal"></nav>
-            <div class="sidebar-signature"><span class="status-dot"></span>Personas. Conocimiento. Futuro.</div>
         </aside>
         <button type="button" id="menu-scrim" class="menu-scrim" aria-label="Cerrar menú" hidden></button>
         <div class="workspace">
