@@ -7,6 +7,7 @@ Aplicación interna de RH para consultar colaboradores, registrar capacitaciones
 - Las calificaciones van de 0 a 10 con hasta un decimal. La nota de aprobación es 6. El campo vacío conserva el estado «Sin capturar».
 - En **Cursos → Abrir edición**, coordinación puede elegir **Sin calificación (solo asistencia)** y pulsar **Aplicar modalidad**. Se aplica a toda la edición y deja de contar notas pendientes. Si existen calificaciones guardadas, el cambio se bloquea para conservarlas. Captura registra la asistencia según la modalidad elegida.
 - La **Matriz** muestra seis colaboradores por página y hasta tres ediciones por bloque, según el ancho de pantalla. Tiene búsqueda por persona y curso, filtros de grupo, departamento, año, estado y resultado, y una vista ampliada. Al ocultar filas y cursos sin participación, la búsqueda de una persona muestra sus ediciones. **Exportar filtros** incluye los resultados de todas las páginas de la selección.
+- **Cursos y ediciones** permite buscar por curso o instructor y filtrar por modalidad y año. En esa pantalla, la búsqueda de la barra superior también consulta cursos; en las demás pantallas busca colaboradores.
 
 ## Instalación en Laragon
 

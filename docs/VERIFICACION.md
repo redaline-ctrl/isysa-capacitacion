@@ -11,6 +11,8 @@
 
 ## Matriz compacta y cursos sin calificación
 
+- Se comprobó la búsqueda de cursos por texto desde la barra superior y desde el módulo, su combinación con el filtro de modalidad, los resultados vacíos, la limpieza de filtros y la búsqueda de colaboradores al cambiar de pantalla.
+
 - `node tests/test_matrix.mjs` verifica filtros, ediciones de las personas seleccionadas, paginación, ajuste de páginas fuera de rango, exportación de todas las páginas, cero como nota, cursos sin calificación y exclusión de inactivos.
 - En Apache y MySQL aislados se comprobó que una edición sin notas puede cambiar a solo asistencia conservando inscripciones y notas vacías. El servidor rechaza capturar notas en esa modalidad y sigue bloqueando la desactivación de evaluación cuando hay notas guardadas.
 - Se verificaron en el navegador búsqueda de un colaborador con sus tres cursos, apertura directa de una edición, selector de modalidad, vista ampliada y una sola columna de curso en móvil sin desbordamiento horizontal. La revisión visual no alteró modalidades ni resultados reales.

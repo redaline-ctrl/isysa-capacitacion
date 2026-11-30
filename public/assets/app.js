@@ -33,6 +33,8 @@ let catalog = [];
 let records = [];
 let auditRequest = 0;
 let matrixState = MatrixModel.initial();
+let courseFilters = {query: '', mode: '', year: ''};
+let globalPeopleQuery = '';
 
 async function api(path, method = 'GET', payload) {
     const headers = {Accept: 'application/json'};
@@ -71,6 +73,8 @@ function setSession(session) {
         catalog = [];
         records = [];
         matrixState = MatrixModel.initial();
+        courseFilters = {query: '', mode: '', year: ''};
+        globalPeopleQuery = '';
         $('#detail').close();
         $('#detail-body').replaceChildren();
         $('#main').replaceChildren();
@@ -237,14 +241,27 @@ function filterPeople() {
 }
 
 function coursePage() {
-    return head('Cursos y ediciones', 'Abre una edición para registrar resultados.') +
-        `<div class="course-list">${courses.map(course => `<section class="panel course">
+    return head('Cursos y ediciones', 'Busca una capacitación y abre su edición para consultar asistencia y resultados.') +
+        `<div class="toolbar course-filters"><input class="field" id="course-search" aria-label="Buscar cursos o instructores" placeholder="Buscar curso o instructor…" value="${escapeHtml(courseFilters.query)}">
+        <select id="course-mode" aria-label="Filtrar modalidad de cursos"><option value="">Todas las modalidades</option><option value="graded" ${courseFilters.mode === 'graded' ? 'selected' : ''}>Con calificación</option><option value="ungraded" ${courseFilters.mode === 'ungraded' ? 'selected' : ''}>Sin calificación</option></select>
+        <select id="course-year" aria-label="Filtrar año de cursos"><option value="">Todos los años</option>${[...new Set(courses.map(c=>c.date.slice(0,4)))].sort().reverse().map(y=>`<option value="${y}" ${courseFilters.year === y ? 'selected' : ''}>${y}</option>`).join('')}</select>
+        <button class="btn" data-course-reset>Limpiar filtros</button><span id="course-count" class="count" role="status" aria-live="polite"></span></div>
+        <div class="course-list" id="course-list"></div>`;
+}
+
+function filterCourses() {
+    if (!$('#course-list')) return;
+    const list = courses.filter(c => normalize(c.name + ' ' + (c.instructor ?? '')).includes(normalize(courseFilters.query.trim())) &&
+        (!courseFilters.mode || (courseFilters.mode === 'graded' ? Boolean(c.eval) : !c.eval)) &&
+        (!courseFilters.year || c.date.startsWith(courseFilters.year)));
+    $('#course-count').textContent = `${list.length} de ${courses.length} ediciones`;
+    $('#course-list').innerHTML = list.map(course => `<section class="panel course">
         <p class="eyebrow">${course.eval ? 'CON CALIFICACIÓN · MÍNIMO 6' : 'SIN CALIFICACIÓN · SOLO ASISTENCIA'}</p>
         <h2>${escapeHtml(course.name)}</h2><p>${editionDates(course)}</p><p>${escapeHtml(course.instructor || 'Instructor pendiente')}</p>
         ${editionIssues(course).length ? `<p class="pending-data">${editionIssues(course).join(' · ')}</p>` : ''}
         <div class="course-bottom"><span class="count">${records.filter(row => row.c === course.id).length} participantes</span>
         <button class="btn" data-course="${course.id}">Abrir edición →</button></div></section>`).join('') ||
-        '<p class="notice">Aún no hay ediciones registradas.</p>'}</div>`;
+        '<p class="notice">No hay ediciones que coincidan con la búsqueda y los filtros.</p>';
 }
 
 function matrix() {
@@ -438,6 +455,9 @@ function render() {
     $('#main').classList.toggle('matrix-page', route === 'matriz');
     $('#main').classList.toggle('matrix-focused', route === 'matriz' && matrixState.focused);
     $('#crumb').textContent = pages[route] ?? adminPages[route];
+    $('#global-search').placeholder = route === 'cursos' ? 'Buscar curso o instructor…' : 'Buscar colaborador o clave…';
+    $('#global-search').setAttribute('aria-label', route === 'cursos' ? 'Buscar curso o instructor' : 'Buscar colaborador o clave');
+    $('#global-search').value = route === 'cursos' ? courseFilters.query : globalPeopleQuery;
     for (const link of document.querySelectorAll('[data-nav]')) {
         link.classList.toggle('active', link.dataset.nav === route);
         if (link.dataset.nav === route) link.setAttribute('aria-current', 'page');
@@ -446,6 +466,7 @@ function render() {
     $('#main').innerHTML = screens[route]();
     if (route === 'matriz') updateMatrix();
     if (route === 'colaboradores') filterPeople();
+    if (route === 'cursos') filterCourses();
     if (route === 'bitacora') void loadAudit();
     if (route === 'importaciones') {
         updateSirceSelection();
@@ -528,6 +549,11 @@ document.addEventListener('click', event => {
     if (button.hasAttribute('data-add-person')) editPerson(null);
     if (button.dataset.editPerson) editPerson(Number(button.dataset.editPerson));
     if (button.dataset.editEdition) editEdition(Number(button.dataset.editEdition));
+    if (button.hasAttribute('data-course-reset')) {
+        courseFilters = {query: '', mode: '', year: ''};
+        render();
+        $('#course-search').focus();
+    }
     if (button.dataset.matrixPage) {
         const field = button.dataset.matrixPage === 'course' ? 'coursePage' : 'peoplePage';
         matrixState[field] += Number(button.dataset.step);
@@ -617,8 +643,24 @@ document.addEventListener('input', event => {
         matrixState.coursePage = 0;
         updateMatrix();
     }
-    if (event.target.id === 'people-search') filterPeople();
+    if (event.target.id === 'course-search') {
+        courseFilters.query = event.target.value;
+        $('#global-search').value = event.target.value;
+        filterCourses();
+    }
+    if (event.target.id === 'people-search') {
+        globalPeopleQuery = event.target.value;
+        $('#global-search').value = event.target.value;
+        filterPeople();
+    }
     if (event.target.id !== 'global-search') return;
+    if (route === 'cursos') {
+        courseFilters.query = event.target.value;
+        $('#course-search').value = event.target.value;
+        filterCourses();
+        return;
+    }
+    globalPeopleQuery = event.target.value;
     if (route !== 'colaboradores') {
         location.hash = 'colaboradores';
         return;
@@ -644,6 +686,10 @@ document.addEventListener('change', async event => {
         document.querySelector(`#${input.id}`)?.focus();
     }
     if (['group-filter', 'dept-filter', 'status-filter', 'pending-filter'].includes(input.id)) filterPeople();
+    if (input.id === 'course-mode' || input.id === 'course-year') {
+        courseFilters[input.id === 'course-mode' ? 'mode' : 'year'] = input.value;
+        filterCourses();
+    }
     if (!input.dataset.pdf || !input.files[0]) return;
     const file = input.files[0];
     if (file.size > 15 * 1024 * 1024) {
