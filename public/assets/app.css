@@ -530,3 +530,35 @@ body.nav-hidden .workspace { margin-left: 0; }
 @media(prefers-reduced-motion:reduce) { .coverage-dept-row,.coverage-person-card { transition:none; transform:none; } }
 .motion-paused .coverage-dept-row,.motion-paused .coverage-person-card { transition:none; }
 .coverage-roster { scroll-margin-top: 95px; }
+.pending-hub { margin:0 0 28px; padding:25px; border:1px solid #35465f; border-radius:18px; background:radial-gradient(ellipse at 100% 0,#5a437b20,transparent 55%),linear-gradient(140deg,#111f34,#0b1628); }
+.pending-hub-heading { display:flex; justify-content:space-between; align-items:center; gap:18px; margin-bottom:22px; }
+.pending-hub-heading h2 { font-size:24px; letter-spacing:-.035em; margin:8px 0; }
+.pending-hub-heading p:not(.eyebrow) { font-size:12px; line-height:1.7; }
+.pending-hub-heading .eyebrow { font-size:9px; }
+.pending-hub-total { display:flex; align-items:center; gap:7px; padding:8px 11px; border:1px solid #66608b; border-radius:20px; background:#44325f35; color:#d4c5ef; font-size:10px; white-space:nowrap; }
+.pending-hub-total svg { width:15px; height:15px; }
+.pending-card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+.pending-card { display:flex; flex-direction:column; text-align:left; min-width:0; padding:19px; background:linear-gradient(140deg,#192a43,#111d32); border:1px solid #344c6a; border-radius:13px; color:var(--ink); transition:transform .2s,border-color .2s,box-shadow .2s; }
+.pending-card:hover { transform:translateY(-4px); border-color:#8c9ce2; box-shadow:0 10px 28px #02081355,inset 0 0 35px #6470d311; }
+.pending-card:focus-visible { outline:2px solid #79d7ff; outline-offset:3px; }
+.pending-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px; }
+.pending-card-icon { display:grid; place-items:center; height:39px; width:39px; border:1px solid #4c648a; background:linear-gradient(140deg,#28405a,#29254a); border-radius:11px; color:#b9beff; }
+.pending-card-icon svg { width:22px; height:22px; }
+.pending-card-number { font:500 33px/1 'Space Grotesk',sans-serif; text-align:right; }
+.pending-card-number small { display:block; font:400 10px 'DM Sans',sans-serif; color:#b4aacb; margin-top:5px; }
+.pending-card>strong { font-size:14px; margin:0 0 8px; }
+.pending-card-description { display:block; font-size:11px; line-height:1.65; color:#a6bcd5; min-height:37px; margin-bottom:16px; }
+.pending-card-track { display:block; height:4px; background:#2b3a55; border-radius:8px; overflow:hidden; margin-top:auto; }
+.pending-card-track>span { display:block; height:100%; background:linear-gradient(90deg,#7779e7,#68d9e5); border-radius:8px; }
+.pending-card-progress { font-size:9px; color:#9fb6d1; margin-top:7px; }
+.pending-card-action { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:17px; padding-top:13px; border-top:1px solid #2d415c; font-size:11px; color:#9ce5f7; }
+.pending-card-action svg { height:16px; width:16px; transition:transform .2s; }
+.pending-card:hover .pending-card-action svg { transform:translateX(3px); }
+.pending-complete { display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px; border-top:1px solid #2b3b53; margin-top:20px; padding-top:16px; font-size:11px; }
+.pending-complete>span:first-child { color:#8da9c3; font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
+.pending-complete>span:not(:first-child) { display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:#b8dfd6; }
+.pending-complete svg { width:15px; height:15px; color:#75d6ba; }
+.pending-complete small { color:#7ca798; font-size:10px; }
+@media(max-width:760px) { .pending-hub { padding:19px; } .pending-hub-heading { align-items:flex-start; flex-direction:column; gap:10px; } .pending-card-grid { grid-template-columns:1fr; } .pending-card-description { min-height:0; } }
+@media(prefers-reduced-motion:reduce) { .pending-card,.pending-card-action svg { transition:none; transform:none!important; } }
+.motion-paused .pending-card,.motion-paused .pending-card-action svg { transition:none; }

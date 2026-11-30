@@ -6,6 +6,7 @@ const navigationIcons = {inicio: 'home', colaboradores: 'users', cursos: 'book',
 Object.assign(icons, {
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="m3 3 18 18M10.6 5.1A12 12 0 0 1 12 5c6.5 0 10 7 10 7a16 16 0 0 1-3.1 4M6.1 6.1A18 18 0 0 0 2 12s3.5 7 10 7a12 12 0 0 0 5.9-1.9"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
 });
 
@@ -36,6 +37,7 @@ let auditRequest = 0;
 let matrixState = MatrixModel.initial();
 let courseFilters = {query: '', mode: '', year: '', pending: ''};
 let globalPeopleQuery = '';
+let openPendingPeople = false;
 
 async function api(path, method = 'GET', payload) {
     const headers = {Accept: 'application/json'};
@@ -174,6 +176,23 @@ function saltCrystals() {
         </svg></span>`).join('');
 }
 
+function pendingOverview() {
+    const items = [
+        {key:'people', title:'Datos del colaborador', count:people.filter(p=>personIssues(p).length).length, total:people.length, symbol:'users', description:'Clave, CURP, departamento o puesto.', action:'Completar perfiles'},
+        {key:'hours', title:'Duración en horas', count:courses.filter(c=>!c.hours).length, total:courses.length, symbol:'clock', description:'Registra las horas de cada capacitación.', action:'Revisar duración'},
+        {key:'instructor', title:'Instructor', count:courses.filter(c=>!c.instructor).length, total:courses.length, symbol:'book', description:'Identifica quién impartió el curso.', action:'Completar instructor'},
+        {key:'attendance', title:'Asistencia', count:records.filter(r=>r.attendance==='sin_capturar').length, total:records.length, symbol:'check', description:'Confirma la asistencia de los participantes.', action:'Capturar asistencia'},
+        {key:'grade', title:'Calificaciones', count:records.filter(r=>r.g===null && courses.some(c=>c.id===r.c && c.eval)).length, total:records.filter(r=>courses.some(c=>c.id===r.c && c.eval)).length, symbol:'file', description:'Completa las notas de cursos con evaluación.', action:'Capturar notas'},
+    ];
+    const pending=items.filter(i=>i.count), complete=items.filter(i=>!i.count);
+    return `<section class="pending-hub" aria-label="Datos por completar"><div class="pending-hub-heading"><div><p class="eyebrow">TU SIGUIENTE PASO</p><h2>${pending.length?'Completa los registros':'Registros al día'}</h2><p>${pending.length?'Cada dato completo mejora el seguimiento de tu equipo.':'No hay datos pendientes en las categorías revisadas.'}</p></div><span class="pending-hub-total">${pending.length?`${pending.length} categorías pendientes`:icon('check')+' Sin pendientes'}</span></div>
+        ${pending.length?`<div class="pending-card-grid">${pending.map(item=>{
+            const done=item.total-item.count, percent=item.total?Math.round(done*100/item.total):0;
+            return `<button class="pending-card" ${item.key==='people'?'data-pending-people':`data-pending-courses="${item.key}"`}><span class="pending-card-top"><span class="pending-card-icon">${icon(item.symbol)}</span><span class="pending-card-number">${item.count}<small>pendiente${item.count===1?'':'s'}</small></span></span><strong>${item.title}</strong><span class="pending-card-description">${item.description}</span><span class="pending-card-track"><span style="width:${percent}%"></span></span><span class="pending-card-progress">${done} de ${item.total} ${item.key==='people'?'perfiles completos':'registros completos'}</span><span class="pending-card-action">${item.action} ${icon('arrow')}</span></button>`;
+        }).join('')}</div>`:''}
+        ${complete.length?`<div class="pending-complete"><span>Al día</span>${complete.map(i=>`<span>${icon('check')} ${i.title}<small>Sin pendientes</small></span>`).join('')}</div>`:''}</section>`;
+}
+
 function home() {
     const evaluated = new Set(courses.filter(course => course.eval).map(course => course.id));
     const stats = [
@@ -202,8 +221,7 @@ function home() {
             `<a class="stat" href="#${destination}"><span class="stat-icon">${icon(symbol)}</span>
             <div><strong>${count}</strong><span class="stat-label">${label}</span></div>
             <span class="stat-arrow" aria-hidden="true">↗</span></a>`).join('')}</div>
-        ${(people.some(p => personIssues(p).length) || courses.some(c => editionIssues(c).length)) ?
-            `<section class="panel pending-actions"><h2>Datos por completar</h2><div class="toolbar"><a class="btn" href="#colaboradores">${people.filter(p=>personIssues(p).length).length} colaboradores con datos pendientes</a><button class="btn" data-pending-courses="hours">${courses.filter(c=>!c.hours).length} capacitaciones sin horas</button><button class="btn" data-pending-courses="instructor">${courses.filter(c=>!c.instructor).length} sin instructor</button><button class="btn" data-pending-courses="attendance">${records.filter(r=>r.attendance==='sin_capturar').length} asistencias pendientes</button><button class="btn" data-pending-courses="grade">${records.filter(r=>r.g===null && evaluated.has(r.c)).length} notas pendientes</button></div></section>` : ''}
+        ${pendingOverview()}
         <section class="work-section"><div class="section-heading"><p class="eyebrow">CONTINÚA DESDE AQUÍ</p>
         <h2>Tu espacio de trabajo</h2></div><div class="quick-links">
         ${tasks.map(([path, symbol, label, description]) =>
@@ -458,7 +476,10 @@ function render() {
     }
     $('#main').innerHTML = screens[route]();
     if (route === 'matriz') updateMatrix();
-    if (route === 'colaboradores') filterPeople();
+    if (route === 'colaboradores') {
+        if (openPendingPeople) { $('#pending-filter').value='pending'; $('#status-filter').value='all'; openPendingPeople=false; }
+        filterPeople();
+    }
     if (route === 'sin-capacitacion') filterCoverage();
     if (route === 'cursos') filterCourses();
     if (route === 'bitacora') void loadAudit();
@@ -540,7 +561,8 @@ document.addEventListener('click', event => {
     }
     if (button.id === 'menu-scrim') closeMobileNavigation();
     if (button.id === 'export') exportCSV();
-    if (button.dataset.pendingCourses) { courseFilters.pending=button.dataset.pendingCourses; if (location.hash==='#cursos') render(); else location.hash='cursos'; }
+    if (button.hasAttribute('data-pending-people')) { openPendingPeople=true; globalPeopleQuery=''; if (location.hash==='#colaboradores') render(); else location.hash='colaboradores'; }
+    if (button.dataset.pendingCourses) { courseFilters={query:'',mode:'',year:'',pending:button.dataset.pendingCourses}; if (location.hash==='#cursos') render(); else location.hash='cursos'; }
     if (button.hasAttribute('data-register-training')) registerTraining();
     if (button.dataset.enrollTraining) registerTraining(Number(button.dataset.enrollTraining));
     if (button.hasAttribute('data-all-attended')) $('#grades').querySelectorAll('select[name^="attendance-"]').forEach(s => { s.value = 'asistio'; });

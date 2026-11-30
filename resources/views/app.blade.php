@@ -31,7 +31,6 @@
                 <p class="eyebrow">GESTIÓN DE RECURSOS HUMANOS</p>
                 <h1>Gestión de<br><em>capacitación ISYSA</em></h1>
                 <p>Consulta la matriz, registra capacitaciones<br>y da seguimiento a los resultados de tu equipo.</p>
-                <span class="login-location">Inspirado en nuestras salinas.</span>
             </section>
             <form id="login" class="login-card" method="post" aria-label="Iniciar sesión">
                 @csrf
@@ -49,7 +48,7 @@
                 <p id="login-status" role="status" aria-live="polite">Conectando con el servidor…</p>
             </form>
         </div>
-        <footer class="login-footer"><span>ISYSA · Gestión y seguimiento de capacitación.</span><span>Personas. Conocimiento. Futuro.</span></footer>
+        <footer class="login-footer"><span>ISYSA · Gestión y seguimiento de capacitación.</span><span>Sistema realizado por Jacqueline Reda</span></footer>
     </div>
     <div id="application" hidden>
         <aside id="sidebar">
