@@ -9,6 +9,12 @@
 - Revisión manual recomendada en Laragon: búsqueda sin acentos, filtros, perfiles, captura de vacío/0/5.9/6/10, rechazo de notas fuera de rango, PDF temporal, descarga CSV, móvil y navegación por teclado.
 - Sin despliegue de la aplicación. Código preparado para el repositorio privado redaline-ctrl/isysa-capacitacion. Datos ficticios en la interfaz.
 
+## Matriz compacta y cursos sin calificación
+
+- `node tests/test_matrix.mjs` verifica filtros, ediciones de las personas seleccionadas, paginación, ajuste de páginas fuera de rango, exportación de todas las páginas, cero como nota, cursos sin calificación y exclusión de inactivos.
+- En Apache y MySQL aislados se comprobó que una edición sin notas puede cambiar a solo asistencia conservando inscripciones y notas vacías. El servidor rechaza capturar notas en esa modalidad y sigue bloqueando la desactivación de evaluación cuando hay notas guardadas.
+- Se verificaron en el navegador búsqueda de un colaborador con sus tres cursos, apertura directa de una edición, selector de modalidad, vista ampliada y una sola columna de curso en móvil sin desbordamiento horizontal. La revisión visual no alteró modalidades ni resultados reales.
+
 ## Backend en Laragon
 
 - Entorno probado con Apache 2.4, PHP 8.3, Laravel 13 y MySQL 8.4. Se aplicó el esquema en una base aislada con datos ficticios.

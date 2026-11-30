@@ -5,6 +5,8 @@ Aplicación interna de RH para consultar colaboradores, registrar capacitaciones
 - **Coordinación** puede dar de alta y editar colaboradores y ediciones, gestionar el estado activo o de baja, registrar cursos y participaciones, capturar resultados, adjuntar constancias y consultar la bitácora.
 - **Captura** puede consultar el historial y la matriz, registrar calificaciones y asistencia, y adjuntar o reemplazar constancias de las participaciones registradas.
 - Las calificaciones van de 0 a 10 con hasta un decimal. La nota de aprobación es 6. El campo vacío conserva el estado «Sin capturar».
+- En **Cursos → Abrir edición**, coordinación puede elegir **Sin calificación (solo asistencia)** y pulsar **Aplicar modalidad**. Se aplica a toda la edición y deja de contar notas pendientes. Si existen calificaciones guardadas, el cambio se bloquea para conservarlas. Captura registra la asistencia según la modalidad elegida.
+- La **Matriz** muestra seis colaboradores por página y hasta tres ediciones por bloque, según el ancho de pantalla. Tiene búsqueda por persona y curso, filtros de grupo, departamento, año, estado y resultado, y una vista ampliada. Al ocultar filas y cursos sin participación, la búsqueda de una persona muestra sus ediciones. **Exportar filtros** incluye los resultados de todas las páginas de la selección.
 
 ## Instalación en Laragon
 

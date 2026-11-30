@@ -55,5 +55,14 @@ export async function checkCatalogAndFlatImport({admin, staff, person, edition})
     assert.ok(data.courses.filter(c => importedIds.has(c.id)).every(c => c.instructor === null));
     assert.equal((await admin.post('imports', 200, upload())).id, staged.id);
     assert.equal((await training()).records.length, data.records.length);
+    const emptyGrade = imported.find(r => r.g === null);
+    const optional = data.courses.find(c => c.id === emptyGrade.c);
+    await edit(admin,'editions',optional.id,{revision:optional.revision,start_date:optional.date,end_date:optional.end,
+        instructor:null,duration_hours:null,requires_evaluation:'0'},204);
+    let refreshed = await training();
+    assert.equal(Boolean(refreshed.courses.find(c => c.id === optional.id).eval),false);
+    assert.equal(refreshed.records.find(r => r.id === emptyGrade.id).g,null);
+    assert.equal(refreshed.records.length,data.records.length,'Sin calificación conserva las inscripciones');
+    await staff.send(`editions/${optional.id}/results`,422,{method:'PUT',payload:{results:[{id:emptyGrade.id,grade:8,attendance:'asistio',previous_grade:null,previous_attendance:'sin_capturar'}]}});
     console.log('Edición con permisos y concurrencia, bajas sin pérdida de historial e importación plana sobre 100 verificadas.');
 }

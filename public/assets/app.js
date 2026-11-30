@@ -32,6 +32,7 @@ let courses = [];
 let catalog = [];
 let records = [];
 let auditRequest = 0;
+let matrixState = MatrixModel.initial();
 
 async function api(path, method = 'GET', payload) {
     const headers = {Accept: 'application/json'};
@@ -69,6 +70,7 @@ function setSession(session) {
         courses = [];
         catalog = [];
         records = [];
+        matrixState = MatrixModel.initial();
         $('#detail').close();
         $('#detail-body').replaceChildren();
         $('#main').replaceChildren();
@@ -121,7 +123,7 @@ function table(headers, rows, empty) {
 }
 
 function badge(record, course) {
-    if (!course.eval) return '<span class="badge">No aplica</span>';
+    if (!course.eval) return '<span class="badge">Sin calificación</span>';
     if (record.g === null) return '<span class="badge orange">Sin capturar</span>';
     return `<span class="badge ${record.g >= 6 ? 'green' : 'red'}">${record.g} · ${record.g >= 6 ? 'Aprobado' : 'No aprobado'}</span>`;
 }
@@ -237,7 +239,7 @@ function filterPeople() {
 function coursePage() {
     return head('Cursos y ediciones', 'Abre una edición para registrar resultados.') +
         `<div class="course-list">${courses.map(course => `<section class="panel course">
-        <p class="eyebrow">${course.eval ? 'CON EVALUACIÓN · MÍNIMO 6' : 'SIN EVALUACIÓN'}</p>
+        <p class="eyebrow">${course.eval ? 'CON CALIFICACIÓN · MÍNIMO 6' : 'SIN CALIFICACIÓN · SOLO ASISTENCIA'}</p>
         <h2>${escapeHtml(course.name)}</h2><p>${editionDates(course)}</p><p>${escapeHtml(course.instructor || 'Instructor pendiente')}</p>
         ${editionIssues(course).length ? `<p class="pending-data">${editionIssues(course).join(' · ')}</p>` : ''}
         <div class="course-bottom"><span class="count">${records.filter(row => row.c === course.id).length} participantes</span>
@@ -246,16 +248,51 @@ function coursePage() {
 }
 
 function matrix() {
-    const byPersonCourse = new Map(records.map(row => [`${row.p}-${row.c}`, row]));
-    const columns = ['Colaborador', ...courses.map(course => `${escapeHtml(course.name)}<br><small>${editionDates(course)}</small>`)];
-    const rows = people.map(person => `<tr><td><button class="text-button" data-person="${person.id}">${escapeHtml(person.name)}</button></td>
-        ${courses.map(course => {
-            const row = byPersonCourse.get(`${person.id}-${course.id}`);
-            return `<td>${row ? badge(row, course) : '<span class="badge">Sin registro</span>'}</td>`;
-        }).join('')}</tr>`);
-    return head('Matriz de capacitación', 'Consulta los resultados por colaborador y edición.',
-        '<button class="btn" id="export">Exportar CSV</button>') +
-        `<section class="panel">${table(columns, rows, 'Aún no hay colaboradores registrados.')}</section>`;
+    const field = (key, label, placeholder) => `<label>${label}<input class="field" data-matrix-filter="${key}" placeholder="${placeholder}" value="${escapeHtml(matrixState[key])}"></label>`;
+    const choices = (key, label, items) => `<label>${label}<select data-matrix-filter="${key}">${items.map(([v,l]) => `<option value="${escapeHtml(v)}" ${String(matrixState[key]) === String(v) ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></label>`;
+    return head('Matriz de capacitación', 'Encuentra a tu equipo y revisa sus resultados sin recorrer toda la tabla.',
+        '<button class="btn" id="export">Exportar filtros</button>') +
+        `<section class="panel matrix-controls" aria-label="Filtros de la matriz"><div class="matrix-filters">
+        ${field('person','Colaborador','Nombre o clave laboral')}${field('course','Curso o instructor','Buscar una capacitación')}
+        ${choices('group','Grupo',[['','Todos los grupos'],['Confianza','Confianza'],['Sindicato','Sindicato']])}
+        </div><details class="matrix-more"><summary>Más filtros</summary><div class="matrix-filters">
+        ${choices('department','Departamento',[['','Todos los departamentos'],...[...new Set(people.map(p=>p.dept).filter(Boolean))].sort().map(d=>[d,d])])}
+        ${choices('year','Año',[['','Todos los años'],...[...new Set(courses.map(c=>c.date.slice(0,4)))].sort().reverse().map(y=>[y,y])])}
+        ${choices('status','Estado del colaborador',[['active','Activos'],['inactive','Dados de baja'],['all','Todos']])}
+        </div></details><div class="matrix-filter-bottom"><label class="matrix-check"><input type="checkbox" data-matrix-filter="enrolled" ${matrixState.enrolled ? 'checked' : ''}> Solo colaboradores con cursos en la selección</label>
+        <button class="text-button" data-matrix-reset>Restablecer filtros</button></div></section>
+        <div class="matrix-chips" role="group" aria-label="Filtrar por resultado">${[['all','Todos'],['pending','Notas pendientes'],['passed','Aprobados'],['failed','No aprobados'],['ungraded','Sin calificación']].map(([v,l])=>`<button class="btn" data-matrix-result="${v}" aria-pressed="${matrixState.result === v}">${l}</button>`).join('')}</div>
+        <div id="matrix-view"></div>`;
+}
+
+function matrixSelection() {
+    matrixState.courseSize = window.matchMedia('(max-width: 600px)').matches ? 1 : window.matchMedia('(max-width: 1100px)').matches ? 2 : 3;
+    return MatrixModel.select({people, courses, records}, matrixState);
+}
+
+function updateMatrix() {
+    if (route !== 'matriz' || !$('#matrix-view')) return;
+    const data = matrixSelection();
+    matrixState.peoplePage = data.peoplePage;
+    matrixState.coursePage = data.coursePage;
+    $('#main').classList.toggle('matrix-focused', matrixState.focused);
+    const start = data.coursePage * matrixState.courseSize;
+    const personStart = data.peoplePage * matrixState.pageSize;
+    const pager = (type, page, pages, label) => `<div class="matrix-pager"><button class="btn" data-matrix-page="${type}" data-step="-1" aria-label="${label} anteriores" ${page === 0 ? 'disabled' : ''}>Anterior</button><span>${label} <b>${page + 1}</b> de ${pages}</span><button class="btn" data-matrix-page="${type}" data-step="1" aria-label="${label} siguientes" ${page + 1 >= pages ? 'disabled' : ''}>Siguiente</button></div>`;
+    const columns = ['Colaborador', ...data.visibleCourses.map(c=>`<button class="matrix-course" data-course="${c.id}" title="Abrir edición de ${escapeHtml(c.name)}">${escapeHtml(c.name)}</button><small>${editionDates(c)}</small><small>${c.eval ? 'Con calificación' : 'Solo asistencia'}</small>`)];
+    const rows = data.visiblePeople.map(p=>`<tr><th scope="row"><button class="matrix-person" data-person="${p.id}">${escapeHtml(p.name)}<small>${escapeHtml(p.key.startsWith('PENDIENTE-') ? 'Clave pendiente' : p.key)} · ${escapeHtml(p.group)}</small></button></th>${data.visibleCourses.map(c=>{
+        const r = data.byPair.get(`${p.id}-${c.id}`);
+        if (!r) return '<td><span class="matrix-empty" title="Sin inscripción en esta edición">—</span></td>';
+        const content = c.eval ? badge(r,c) : `<span class="badge ${r.attendance === 'asistio' ? 'green' : r.attendance === 'no_asistio' ? 'red' : 'orange'}">${attendance[r.attendance]}</span><small>Sin calificación</small>`;
+        return `<td><button class="matrix-cell ${MatrixModel.matches(r,c,matrixState.result) ? '' : 'matrix-muted'}" data-course="${c.id}" aria-label="Abrir ${escapeHtml(c.name)} para consultar a ${escapeHtml(p.name)}">${content}</button></td>`;
+    }).join('')}</tr>`);
+    $('#matrix-view').innerHTML = `<div class="matrix-summary" role="status" aria-live="polite"><span><b>${data.filteredPeople.length}</b> colaboradores</span><span><b>${data.total}</b> participaciones</span><span><b>${data.pending}</b> notas pendientes</span><span><b>${data.ungraded}</b> sin calificación</span></div>
+        <section class="panel matrix-panel"><div class="matrix-section-head"><p>Ediciones ${data.filteredCourses.length ? start + 1 : 0}–${Math.min(start+matrixState.courseSize,data.filteredCourses.length)} de ${data.filteredCourses.length}<small>Selecciona un curso o un resultado para abrir su edición.</small></p><button class="btn" data-matrix-focus>${matrixState.focused ? 'Mostrar filtros' : 'Ampliar vista'}</button>${pager('course',data.coursePage,data.coursePages,'Grupo de cursos')}</div>
+        ${!data.filteredCourses.length ? '<p class="empty">No hay cursos que coincidan con los filtros.</p>' : `<div class="matrix-scroll"><table class="compact-matrix" style="--matrix-columns:${data.visibleCourses.length}"><thead><tr>${columns.map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${columns.length}" class="empty">No hay colaboradores que coincidan. Puedes restablecer los filtros o desactivar “Solo colaboradores con cursos”.</td></tr>`}</tbody></table></div>`}
+        <div class="matrix-section-head matrix-footer"><p>Colaboradores ${data.filteredPeople.length ? personStart+1 : 0}–${Math.min(personStart+matrixState.pageSize,data.filteredPeople.length)} de ${data.filteredPeople.length}</p>
+        <label>Filas<select id="matrix-page-size" aria-label="Colaboradores por página">${[6,12,24].map(n=>`<option ${matrixState.pageSize === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>Página<select id="matrix-person-page" aria-label="Ir a página de colaboradores">${Array.from({length:data.peoplePages},(_,i)=>`<option value="${i}" ${data.peoplePage === i ? 'selected' : ''}>${i+1}</option>`).join('')}</select></label>${pager('people',data.peoplePage,data.peoplePages,'Página')}</div></section><p class="matrix-legend">— Sin inscripción · Las notas vacías siguen pendientes. Los cursos sin calificación se controlan por asistencia. La exportación incluye todos los resultados de los filtros, sin limitarse a la página visible.</p>`;
+    for (const button of document.querySelectorAll('[data-matrix-result]')) button.setAttribute('aria-pressed', String(button.dataset.matrixResult === matrixState.result));
 }
 
 function openDialog(markup) {
@@ -314,7 +351,7 @@ function editEdition(id) {
         <label>Fecha final<input class="field" name="end_date" type="date" required value="${c.end}"></label>
         <label>Instructor<input class="field" name="instructor" maxlength="200" value="${escapeHtml(c.instructor ?? '')}"></label>
         <label>Duración en horas<input class="field" name="duration_hours" type="number" min="0.01" max="99999.99" step="0.01" value="${c.hours ?? ''}"></label>
-        <label>Requiere evaluación<select name="requires_evaluation"><option value="1" ${c.eval ? 'selected' : ''}>Sí</option><option value="0" ${!c.eval ? 'selected' : ''}>No</option></select></label>
+        <label>Modalidad de registro<select name="requires_evaluation"><option value="1" ${c.eval ? 'selected' : ''}>Con calificación (0 a 10)</option><option value="0" ${!c.eval ? 'selected' : ''}>Sin calificación (solo asistencia)</option></select></label>
         <p>Las fechas y el instructor corresponden a todos los participantes de esta edición.</p>
         <button class="btn primary" type="submit">Guardar edición</button><button class="btn" type="button" data-course="${id}">Cancelar</button></form>`);
 }
@@ -322,6 +359,7 @@ function editEdition(id) {
 function openCourse(id) {
     const course = courses.find(entry => entry.id === id);
     const rows = records.filter(row => row.c === id);
+    const hasGrades = rows.some(row => row.g !== null);
     const fields = rows.map(row => {
         const person = people.find(entry => entry.id === row.p);
         const name = escapeHtml(person.name);
@@ -334,7 +372,9 @@ function openCourse(id) {
     });
     openDialog(`<p class="eyebrow">EDICIÓN DE CURSO</p><h1>${escapeHtml(course.name)}</h1>
         <p>${editionDates(course)} ${escapeHtml(course.instructor ?? '')}</p>
-        ${user.role === 'coordinador' ? `<p><button class="btn" data-edit-edition="${id}">Editar edición</button></p>` : ''}
+        ${user.role === 'coordinador' ? `<div class="course-actions"><button class="btn" data-edit-edition="${id}">Editar edición</button>
+        <form id="edition-evaluation" class="evaluation-mode" data-record="${id}"><label>Modalidad de registro<select name="evaluation" aria-label="Modalidad de registro"><option value="1" ${course.eval ? 'selected' : ''}>Con calificación (0 a 10)</option><option value="0" ${!course.eval ? 'selected' : ''} ${hasGrades ? 'disabled' : ''}>Sin calificación (solo asistencia)</option></select></label><button class="btn" type="submit">Aplicar modalidad</button></form></div>
+        <p class="evaluation-hint">${hasGrades ? 'Ya hay notas guardadas en esta edición. Se conservan sus calificaciones.' : 'La modalidad se aplica a todos los participantes de esta edición. Sin calificación, solo se registra asistencia.'}</p>` : `<p class="notice">${course.eval ? 'Con calificación de 0 a 10.' : 'Sin calificación: registra únicamente la asistencia.'} El coordinador puede cambiar la modalidad.</p>`}
         ${editionIssues(course).length ? `<p class="notice">${editionIssues(course).join(' · ')}. ${user.role === 'coordinador' ? 'Puedes completarlo en Editar edición.' : 'Solicita al coordinador completar los datos.'}</p>` : ''}
         <p>${rows.filter(r => r.attendance === 'sin_capturar').length} asistencias pendientes${course.eval ? ` · ${rows.filter(r => r.g === null).length} calificaciones pendientes` : ''}.</p>
         <div class="notice">${course.eval ? 'Calificaciones de 0 a 10. Se aprueba desde 6. Deja el campo vacío si falta capturar la nota.' : 'Captura la asistencia de esta edición.'}</div>
@@ -347,7 +387,7 @@ function catalogPage() {
     const field = (name, label, attributes = 'required') => `<label>${label}<input class="field" name="${name}" ${attributes}></label>`;
     const select = (name, label, options) => `<label>${label}<select name="${name}" required>
         <option value="">Selecciona una opción</option>${options}</select></label>`;
-    const evaluation = select('requires_evaluation', 'Requiere evaluación', option('1', 'Sí') + option('0', 'No'));
+    const evaluation = select('requires_evaluation', 'Modalidad de registro', option('1', 'Con calificación (0 a 10)') + option('0', 'Sin calificación (solo asistencia)'));
     const form = (type, title, fields) => `<section class="panel course"><h2>${title}</h2>
         <form class="catalog-form" data-catalog="${type}">${fields}<button class="btn primary" type="submit">Guardar</button></form></section>`;
     return head('Catálogos', 'Registra colaboradores, cursos, ediciones y participaciones.') + `<div class="course-list">
@@ -395,6 +435,8 @@ function render() {
     }
     const hash = location.hash.slice(1);
     route = Object.hasOwn(screens, hash) ? hash : 'inicio';
+    $('#main').classList.toggle('matrix-page', route === 'matriz');
+    $('#main').classList.toggle('matrix-focused', route === 'matriz' && matrixState.focused);
     $('#crumb').textContent = pages[route] ?? adminPages[route];
     for (const link of document.querySelectorAll('[data-nav]')) {
         link.classList.toggle('active', link.dataset.nav === route);
@@ -402,6 +444,7 @@ function render() {
         else link.removeAttribute('aria-current');
     }
     $('#main').innerHTML = screens[route]();
+    if (route === 'matriz') updateMatrix();
     if (route === 'colaboradores') filterPeople();
     if (route === 'bitacora') void loadAudit();
     if (route === 'importaciones') {
@@ -414,10 +457,11 @@ function exportCSV() {
     const peopleById = new Map(people.map(person => [person.id, person]));
     const coursesById = new Map(courses.map(course => [course.id, course]));
     const rows = [['Clave', 'Colaborador', 'Departamento histórico', 'Grupo histórico', 'Curso', 'Fecha inicial', 'Asistencia', 'Calificación', 'Resultado']];
-    for (const row of records) {
+    const exportedRecords = route === 'matriz' ? matrixSelection().exportRecords : records;
+    for (const row of exportedRecords) {
         const person = peopleById.get(row.p);
         const course = coursesById.get(row.c);
-        const result = !course.eval ? 'No aplica' : row.g === null ? 'Sin capturar' : row.g >= 6 ? 'Aprobado' : 'No aprobado';
+        const result = !course.eval ? 'Sin calificación' : row.g === null ? 'Sin capturar' : row.g >= 6 ? 'Aprobado' : 'No aprobado';
         rows.push([person.key, person.name, row.dept ?? '', row.group ?? '', course.name, course.date, attendance[row.attendance], row.g ?? '', result]);
     }
     const csv = '\ufeff' + rows.map(row => row.map(value => {
@@ -484,6 +528,27 @@ document.addEventListener('click', event => {
     if (button.hasAttribute('data-add-person')) editPerson(null);
     if (button.dataset.editPerson) editPerson(Number(button.dataset.editPerson));
     if (button.dataset.editEdition) editEdition(Number(button.dataset.editEdition));
+    if (button.dataset.matrixPage) {
+        const field = button.dataset.matrixPage === 'course' ? 'coursePage' : 'peoplePage';
+        matrixState[field] += Number(button.dataset.step);
+        updateMatrix();
+        document.querySelector(`[data-matrix-page="${button.dataset.matrixPage}"][data-step="${button.dataset.step}"]`)?.focus();
+    }
+    if (button.dataset.matrixResult) {
+        matrixState.result = button.dataset.matrixResult;
+        matrixState.peoplePage = 0;
+        updateMatrix();
+    }
+    if (button.hasAttribute('data-matrix-reset')) {
+        matrixState = MatrixModel.initial();
+        render();
+        document.querySelector('[data-matrix-filter="person"]')?.focus();
+    }
+    if (button.hasAttribute('data-matrix-focus')) {
+        matrixState.focused = !matrixState.focused;
+        updateMatrix();
+        document.querySelector('[data-matrix-focus]')?.focus();
+    }
 });
 
 function syncNavigation() {
@@ -546,6 +611,12 @@ reducedMotion.addEventListener('change', syncMotion);
 syncMotion();
 
 document.addEventListener('input', event => {
+    if (event.target.dataset.matrixFilter && event.target.type !== 'checkbox' && event.target.tagName === 'INPUT') {
+        matrixState[event.target.dataset.matrixFilter] = event.target.value.trim();
+        matrixState.peoplePage = 0;
+        matrixState.coursePage = 0;
+        updateMatrix();
+    }
     if (event.target.id === 'people-search') filterPeople();
     if (event.target.id !== 'global-search') return;
     if (route !== 'colaboradores') {
@@ -558,6 +629,20 @@ document.addEventListener('input', event => {
 
 document.addEventListener('change', async event => {
     const input = event.target;
+    if (input.dataset.matrixFilter && (input.tagName === 'SELECT' || input.type === 'checkbox')) {
+        matrixState[input.dataset.matrixFilter] = input.type === 'checkbox' ? input.checked : input.value;
+        matrixState.peoplePage = 0;
+        matrixState.coursePage = 0;
+        updateMatrix();
+    }
+    if (input.id === 'matrix-page-size' || input.id === 'matrix-person-page') {
+        if (input.id === 'matrix-page-size') {
+            matrixState.pageSize = Number(input.value);
+            matrixState.peoplePage = 0;
+        } else matrixState.peoplePage = Number(input.value);
+        updateMatrix();
+        document.querySelector(`#${input.id}`)?.focus();
+    }
     if (['group-filter', 'dept-filter', 'status-filter', 'pending-filter'].includes(input.id)) filterPeople();
     if (!input.dataset.pdf || !input.files[0]) return;
     const file = input.files[0];
@@ -584,6 +669,38 @@ document.addEventListener('change', async event => {
 
 document.addEventListener('submit', async event => {
     const form = event.target;
+    if (form.id === 'edition-evaluation') {
+        event.preventDefault();
+        const course = courses.find(c => c.id === Number(form.dataset.record));
+        const gradesForm = $('#grades');
+        const unsaved = records.filter(r => r.c === course.id).some(r => {
+            const raw = gradesForm.elements[`grade-${r.id}`]?.value;
+            return (raw ? Number(raw) : null) !== r.g || gradesForm.elements[`attendance-${r.id}`].value !== r.attendance;
+        });
+        if (unsaved) { toast('Guarda los resultados pendientes antes de cambiar la modalidad.'); return; }
+        const button = event.submitter;
+        button.disabled = true;
+        try {
+            await api(`catalog/editions/${course.id}`, 'PUT', {revision: course.revision, start_date: course.date,
+                end_date: course.end, instructor: course.instructor, duration_hours: course.hours,
+                requires_evaluation: form.elements.evaluation.value});
+            await loadTraining();
+            if (form.isConnected && $('#detail').open) openCourse(course.id);
+            toast('Modalidad guardada.');
+        } catch (error) {
+            if (error.status === 409) {
+                try {
+                    await loadTraining();
+                    if (form.isConnected && $('#detail').open) openCourse(course.id);
+                } catch (refreshError) {
+                    toast(refreshError.message);
+                    return;
+                }
+            }
+            toast(error.message);
+        } finally { button.disabled = false; }
+        return;
+    }
     if (form.id !== 'grades' && !form.dataset.catalog && !form.dataset.editCatalog) return;
     event.preventDefault();
     const button = event.submitter;
@@ -633,6 +750,8 @@ document.addEventListener('submit', async event => {
 
 $('#detail').addEventListener('close', () => $('#detail-body').replaceChildren());
 window.addEventListener('hashchange', render);
+window.matchMedia('(max-width: 600px)').addEventListener('change', updateMatrix);
+window.matchMedia('(max-width: 1100px)').addEventListener('change', updateMatrix);
 api('session').then(async session => {
     setSession(session);
     if (user) await loadTraining();
