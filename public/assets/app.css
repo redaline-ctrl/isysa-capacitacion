@@ -22,7 +22,7 @@
     --cyan: #73deff;
     --orange: #ffb27b;
     --green: #7ce7bb;
-    --scene: url("images/nebula-salinas.jpg");
+    --scene: url("images/salinas-cristalizadores.png");
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -115,11 +115,21 @@ em {
 .login-card .btn.primary { width: 100%; margin-top: 25px; justify-content: space-between; padding: 13px 18px; }
 .login-card #login-status { font-size: 12px; color: #bfd8f5; min-height: 19px; margin: 15px 0 0; overflow-wrap: anywhere; }
 .login-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 22px 4% 60px; color: #b0c4e0; font-size: 11px; }
-.crystal { position: absolute; z-index: -1; pointer-events: none; width: 27px; height: 27px; border: 1px solid #93e9ff; background: linear-gradient(130deg, #70daff4d, #954eff2e); box-shadow: inset 0 0 13px #527ec6, 0 0 17px #286cb9; animation: crystal-float 9s ease-in-out infinite; }
-.crystal-one { top: 28%; left: 45%; }
-.crystal-two { top: 76%; left: 48%; width: 18px; height: 18px; animation-delay: -4s; }
+.salt-crystals { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.salt-cube {
+    position: absolute; left: var(--x); bottom: var(--origin); width: var(--size);
+    opacity: .8; transform-origin: center;
+    filter: drop-shadow(0 0 6px #8ceaff88);
+    animation: salt-emerge var(--duration) ease-in-out var(--delay) infinite;
+    will-change: transform, opacity;
+}
+.salt-cube svg { display: block; width: 100%; height: auto; overflow: visible; }
+.salt-cube .salt-top { fill: #f2faffed; stroke: #fff; stroke-width: 1.3; }
+.salt-cube .salt-left { fill: #9dcae7dc; stroke: #d3efff; stroke-width: 1; }
+.salt-cube .salt-right { fill: #d4d3efdd; stroke: #ecf6ff; stroke-width: 1; }
+.salt-cube .salt-grain { stroke: #fff; stroke-opacity: .55; stroke-width: 1.5; stroke-linecap: round; }
 .motion-toggle { position: fixed; bottom: 12px; right: 16px; z-index: 20; padding: 7px 12px; background: #0e2038ed; border: 1px solid #345071; border-radius: 8px; color: #bbd0ed; font-size: 11px; }
-.motion-paused .nebula-scene, .motion-paused .nebula-particles, .motion-paused .crystal, .motion-paused .login-orbit { animation-play-state: paused; }
+.motion-paused .nebula-scene, .motion-paused .nebula-particles, .motion-paused .salt-cube, .motion-paused .login-orbit { animation-play-state: paused; }
 #sidebar { position: fixed; inset: 0 auto 0 0; width: 258px; padding: 26px 18px; z-index: 30; background: linear-gradient(165deg, #101f39, #061022 85%); border-right: 1px solid var(--line); display: flex; flex-direction: column; transition: transform .22s; overflow-y: auto; }
 #sidebar .brand { gap: 10px; }
 #sidebar .brand img { width: 91px; }
@@ -153,10 +163,12 @@ main { max-width: 1650px; margin: auto; padding: 30px 32px 42px; min-height: cal
 .btn.primary:hover:not(:disabled) { box-shadow: 0 0 32px #549eff55; }
 .btn svg { width: 17px; height: 17px; }
 .nebula-hero { position: relative; isolation: isolate; overflow: hidden; min-height: 310px; border: 1px solid #396186; border-radius: 20px; margin-bottom: 22px; background: #081630; }
-.nebula-hero .nebula-scene { background-position: 68% center; }
-.nebula-hero .nebula-haze { background: linear-gradient(90deg, #071329 3%, #071329d9 28%, transparent 73%); }
-.hero-content { padding: 38px; }
-.hero-content h1 { font-size: clamp(32px, 3.7vw, 51px); margin: 16px 0 25px; line-height: 1.08; }
+.nebula-hero .nebula-scene { background-position: center; }
+.nebula-hero .nebula-haze { background: linear-gradient(90deg, #071329ed 3%, #071329c7 30%, transparent 74%); }
+.hero-content { position: relative; padding: 32px 38px; max-width: 560px; }
+.hero-content h1 { font-size: clamp(32px, 3.7vw, 51px); margin: 13px 0 14px; line-height: 1.08; }
+.hero-description { max-width: 340px; color: #cadcf2; font-size: 15px; line-height: 1.6; margin: 0 0 21px; }
+.hero-content .btn { font-size: 14px; }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin: 0 0 30px; }
 .stat { display: flex; align-items: center; gap: 12px; padding: 22px 16px; background: linear-gradient(135deg, #14263f, #0b162b); border: 1px solid #305071; border-radius: 13px; text-decoration: none; color: var(--ink); min-width: 0; box-shadow: inset 0 1px #a1d2ff15; transition: transform .22s, border-color .22s; }
 .stat:hover { transform: translateY(-4px); border-color: #75c9f1; }
@@ -254,7 +266,12 @@ body.nav-hidden .workspace { margin-left: 0; }
 @keyframes nebula-drift { from { transform: scale(1.02) translateX(-.4%); } to { transform: scale(1.07) translateX(.4%); } }
 @keyframes nebula-rise { from { transform: translateY(15px); } to { transform: translateY(-80px); } }
 @keyframes nebula-orbit { to { transform: rotate(360deg); } }
-@keyframes crystal-float { 0%, 100% { transform: translateY(0) rotate(30deg); } 50% { transform: translateY(-23px) rotate(50deg); } }
+@keyframes salt-emerge {
+    0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(.25) rotate(-9deg); }
+    15% { opacity: .9; }
+    65% { opacity: .85; }
+    100% { opacity: 0; transform: translate3d(var(--drift), -155px, 0) scale(1.05) rotate(16deg); }
+}
 @media (min-width: 1700px) {
     .login-layout { padding-top: 90px; padding-bottom: 90px; }
     .nebula-hero { min-height: 350px; }
@@ -313,6 +330,10 @@ body.nav-hidden .workspace { margin-left: 0; }
     .search input { font-size: 12px; }
     .hero-content { padding: 28px 23px; }
     .hero-content h1 { font-size: 33px; }
+    .hero-description { max-width: 220px; font-size: 14px; }
+    .nebula-hero .nebula-scene { background-position: 68% center; }
+    .nebula-hero .nebula-haze { background: linear-gradient(90deg, #071329ee, #071329bb 55%, #07132926); }
+    .nebula-hero .salt-cube { width: calc(var(--size) * .7); }
     .stats { gap: 10px; }
     .stat { padding: 17px 12px; gap: 9px; flex-wrap: wrap; }
     .stat-arrow { display: none; }

@@ -149,6 +149,23 @@ function peopleTable(list) {
     'No se encontraron colaboradores.');
 }
 
+function saltCrystals() {
+    const crystals = [
+        [61, 16, 34, 9, -2, -12], [69, 28, 23, 11, -7, 16],
+        [77, 12, 43, 12, -4, -18], [85, 23, 29, 10, -8, 15],
+        [92, 9, 21, 13, -6, -10], [72, 7, 18, 10, -1, 12],
+        [88, 8, 37, 14, -11, -14], [64, 31, 16, 12, -9, 9],
+    ];
+    return crystals.map(([x, origin, size, duration, delay, drift]) => `<span class="salt-cube"
+        style="--x:${x}%;--origin:${origin}%;--size:${size}px;--duration:${duration}s;--delay:${delay}s;--drift:${drift}px">
+        <svg viewBox="0 0 80 90" fill="none" aria-hidden="true" focusable="false">
+            <path class="salt-top" d="M40 4 74 24 40 44 6 24Z"/>
+            <path class="salt-left" d="m6 24 34 20v40L6 64Z"/>
+            <path class="salt-right" d="M40 44 74 24v40L40 84Z"/>
+            <path class="salt-grain" d="m19 22 21 12 21-12M18 39l12 7v20l-12-7m34-13 11-7v19l-11 7M40 10v17m-29-2 28 17 28-17"/>
+        </svg></span>`).join('');
+}
+
 function home() {
     const evaluated = new Set(courses.filter(course => course.eval).map(course => course.id));
     const stats = [
@@ -167,9 +184,11 @@ function home() {
     return `<section class="hero nebula-hero">
         <div class="nebula-scene" aria-hidden="true"></div><div class="nebula-haze" aria-hidden="true"></div>
         <div class="nebula-particles" aria-hidden="true"></div>
-        <div class="hero-content"><p class="eyebrow">TU EQUIPO, MÁS LEJOS</p>
-        <h1>El conocimiento<br><em>enciende el futuro.</em></h1>
-        <a href="#cursos" class="btn primary">Capturar calificaciones ${icon('arrow')}</a></div>
+        <div class="salt-crystals" aria-hidden="true">${saltCrystals()}</div>
+        <div class="hero-content"><p class="eyebrow">GESTIÓN Y SEGUIMIENTO</p>
+        <h1>Matriz de<br><em>capacitación</em></h1>
+        <p class="hero-description">Consulta cursos, resultados y avances de tu equipo.</p>
+        <a href="#matriz" class="btn primary">${icon('grid')} Ver matriz</a></div>
         </section>
         <div class="stats">${stats.map(([count, label, symbol, destination]) =>
             `<a class="stat" href="#${destination}"><span class="stat-icon">${icon(symbol)}</span>
@@ -493,6 +512,7 @@ syncNavigation();
 
 $('#password-toggle').innerHTML = icon('eye');
 $('.search-icon').innerHTML = icon('search');
+$('#login-crystals').innerHTML = saltCrystals();
 $('#password-toggle').addEventListener('click', () => {
     const input = $('#login-password');
     const visible = input.type === 'password';

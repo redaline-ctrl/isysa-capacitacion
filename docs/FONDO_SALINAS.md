@@ -1,0 +1,9 @@
+# Fondo de cristalizadores
+
+Recurso: `public/assets/images/salinas-cristalizadores.png`.
+
+Se generó con la herramienta integrada ImageGen, usando el fondo anterior como referencia de iluminación y composición. Los cubos que emergen de los estanques se dibujan con SVG y se animan con CSS; no forman parte de la imagen fija. La animación respeta la pausa de la aplicación y la preferencia de movimiento reducido del equipo.
+
+## Prompt utilizado
+
+Use case: precise-object-edit. Edit target: attached current ISYSA training dashboard background. Replace the giant glass ring and all its reflections COMPLETELY with a beautiful salt-production landscape. NO RING, NO ARCH, NO PORTAL, NO CIRCULAR STRUCTURE. Preserve the dark nighttime navy/cyan/violet visual mood, aerial oblique view, rectangular pink/purple salt crystallizer ponds, white salt banks and coastal setting. On the RIGHT HALF show authentic long industrial conveyor stackers delivering fine white salt onto conical white salt stockpiles in the distance, salt falling from conveyor tips under subtle warm industrial lights. Detailed believable working saltworks, not mountains of rock. Foreground and middle-right are geometric crystallizer basins with small natural salt crystals at their edges, cyan rim lights and restrained reflections. Do NOT paint giant floating crystals: small rising cubic salt crystals will be animated separately in HTML over these ponds. Keep the LEFT 45 percent dark, calm, low detail for readable dashboard text. Place the salt ponds and distant stackers within the central horizontal band so they remain legible in a shallow website hero crop. Wide panoramic 3:1 composition, polished cinematic 3D environmental illustration, realistic salt textures, subtle magical nighttime lighting grounded in the salt industry. No text, logos, people, interfaces or watermarks.

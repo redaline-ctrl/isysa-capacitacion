@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#040b1c">
     <title>ISYSA NÉBULA · Capacitación y desarrollo</title>
-    <link rel="preload" as="image" href="{{ asset('assets/images/nebula-salinas.jpg') }}">
+    <link rel="preload" as="image" href="{{ asset('assets/images/salinas-cristalizadores.png') }}">
     <link rel="stylesheet" href="{{ asset('assets/app.css') }}?v={{ filemtime(public_path('assets/app.css')) }}">
     <script src="{{ asset('assets/imports.js') }}?v={{ filemtime(public_path('assets/imports.js')) }}" defer></script>
     <script src="{{ asset('assets/app.js') }}?v={{ filemtime(public_path('assets/app.js')) }}" defer></script>
@@ -15,8 +15,7 @@
         <div class="nebula-scene" aria-hidden="true"></div>
         <div class="nebula-haze" aria-hidden="true"></div>
         <div class="nebula-particles" aria-hidden="true"></div>
-        <div class="crystal crystal-one" aria-hidden="true"></div>
-        <div class="crystal crystal-two" aria-hidden="true"></div>
+        <div class="salt-crystals" id="login-crystals" aria-hidden="true"></div>
         <header class="login-header">
             <a class="brand" href="{{ url('/') }}" aria-label="ISYSA Nébula, inicio">
                 <img src="{{ asset('assets/images/isysa-white.png') }}" alt="ISYSA" width="120" height="48">
