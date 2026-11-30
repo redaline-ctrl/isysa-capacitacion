@@ -1,37 +1,5 @@
 'use strict';
 
-function attendedPeople(year = '') {
-    const eligible = new Set(courses.filter(c => !year || c.date.startsWith(year)).map(c => c.id));
-    return new Set(records.filter(r => r.attendance === 'asistio' && eligible.has(r.c)).map(r => r.p));
-}
-
-function coveragePage() {
-    return head('Seguimiento del equipo', 'Identifica colaboradores sin asistencia registrada en el periodo seleccionado.', '<a class="btn" href="#colaboradores">Ver colaboradores</a>') +
-        `<div class="toolbar"><label>Año<select id="coverage-year"><option value="">Todo el historial</option>${[...new Set(courses.map(c=>c.date.slice(0,4)))].sort().reverse().map(y=>option(y,y)).join('')}</select></label>
-        <label>Grupo<select id="coverage-group"><option value="">Todos los grupos</option>${option('Confianza','Confianza')}${option('Sindicato','Sindicato')}</select></label>
-        <label>Departamento<select id="coverage-dept"><option value="">Todos los departamentos</option>${[...new Set(people.map(p=>p.dept).filter(Boolean))].sort().map(d=>option(d,d)).join('')}</select></label>
-        <label>Buscar colaborador<input class="field" id="coverage-query" placeholder="Nombre o clave"></label></div>
-        <p class="notice">Se consideran colaboradores activos y asistencias registradas. La ausencia de registros no demuestra que la persona nunca se haya capacitado.</p>
-        <div id="coverage-summary"></div><section class="panel coverage-panel"><h2>Cobertura por departamento</h2><div id="coverage-departments"></div></section>
-        <section class="panel coverage-panel"><h2>Sin capacitación registrada</h2><div id="coverage-people"></div></section>`;
-}
-
-function filterCoverage() {
-    if (!$('#coverage-year')) return;
-    const attended = attendedPeople($('#coverage-year').value);
-    const group = $('#coverage-group').value, dept = $('#coverage-dept').value;
-    const query = normalize($('#coverage-query').value.trim());
-    const list = people.filter(p=>p.active !== false && (!group || p.group === group) && (!dept || p.dept === dept) && normalize(p.name+' '+p.key).includes(query));
-    const trained = list.filter(p=>attended.has(p.id)).length;
-    $('#coverage-summary').innerHTML = `<div class="stats"><div class="stat"><div><strong>${list.length-trained}</strong><span>Sin capacitación registrada</span></div></div><div class="stat"><div><strong>${trained} / ${list.length}</strong><span>Con asistencia registrada · ${list.length ? Math.round(100*trained/list.length) : 0}% de cobertura</span></div></div></div>`;
-    const depts = [...new Set(list.map(p=>p.dept))].sort();
-    $('#coverage-departments').innerHTML = table(['Departamento','Activos','Con asistencia','Sin registro','Cobertura'], depts.map(d=>{
-        const members=list.filter(p=>p.dept===d), count=members.filter(p=>attended.has(p.id)).length;
-        return `<tr><td>${escapeHtml(d || 'Departamento pendiente')}</td><td>${members.length}</td><td>${count}</td><td>${members.length-count}</td><td>${Math.round(100*count/members.length)}%</td></tr>`;
-    }), 'No hay colaboradores en esta selección.');
-    $('#coverage-people').innerHTML = peopleTable(list.filter(p=>!attended.has(p.id)));
-}
-
 let registration = null;
 function registerTraining(editionId = null) {
     const existing = courses.find(c=>c.id===editionId);
@@ -85,13 +53,11 @@ function renderRegistrationResults() {
 
 document.addEventListener('input', event=>{
     const el=event.target;
-    if (el.id==='coverage-query') filterCoverage();
     if (el.id==='registration-search') renderRegistrationPeople();
     if (el.dataset.registrationGrade) registration.participants.get(Number(el.dataset.registrationGrade)).grade=el.value===''?null:Number(el.value);
 });
 document.addEventListener('change', event=>{
     const el=event.target;
-    if (['coverage-year','coverage-group','coverage-dept'].includes(el.id)) filterCoverage();
     if (['registration-group','registration-dept'].includes(el.id)) renderRegistrationPeople();
     if (el.id==='registration-course') {
         const isNew=el.value==='new';

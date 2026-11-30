@@ -74,6 +74,7 @@ function setSession(session) {
         catalog = [];
         records = [];
         matrixState = MatrixModel.initial();
+        coverageState = {year:'',group:'',department:'',query:'',result:'without',page:0,departments:false};
         courseFilters = {query: '', mode: '', year: '', pending: ''};
         globalPeopleQuery = '';
         $('#detail').close();
@@ -208,7 +209,7 @@ function home() {
         ${tasks.map(([path, symbol, label, description]) =>
             `<a class="quick-link" href="#${path}">${icon(symbol)}<div><strong>${label}</strong><small>${description}</small></div><span aria-hidden="true">→</span></a>`).join('')}
         </div></section>
-        <section class="panel"><div class="panel-title"><h2>Seguimiento del equipo</h2><a href="#sin-capacitacion">${people.filter(p => p.active !== false && !records.some(r => r.p === p.id && r.attendance === 'asistio')).length} sin capacitación registrada →</a></div><p>Consulta quiénes no tienen asistencia registrada y revisa la cobertura por departamento.</p><a class="btn" href="#sin-capacitacion">Ver seguimiento</a></section>
+        ${coveragePreview()}
         <section class="panel"><div class="panel-title"><h2>Colaboradores</h2><a href="#colaboradores">Ver todos →</a></div>
         ${peopleTable(people.slice(0, 3))}</section>`;
 }

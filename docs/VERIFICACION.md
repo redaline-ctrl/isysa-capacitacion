@@ -55,3 +55,9 @@
 - Seguimiento del equipo calcula asistencia registrada por año de inicio, grupo y departamento sobre colaboradores activos. Sin capacitación registrada significa ausencia de asistencia en la selección, no ausencia de formación en toda su vida laboral.
 - Se revisaron en navegador la selección persistente entre grupos, la asistencia en bloque sin guardar datos ficticios, los filtros de pendientes, Administración y el formulario en 390 px. Los perfiles suman únicamente horas registradas de capacitaciones con asistencia.
 - La prueba HTTP en MySQL aislado verificó permisos, reversión completa ante notas inválidas, rechazo de duplicados y reintentos, incorporación a capacitación existente, notas 0 y 9.5 y conservación exacta de las participaciones previas. Pasaron también las seis pruebas del analizador y las pruebas de la matriz.
+
+## Seguimiento visual del equipo
+
+- Resumen de Inicio con proporción de cobertura y cantidades reales de colaboradores activos. Panel con filtros alineados, gráfica circular, barras por departamento seleccionables y tarjetas de personas paginadas de ocho en ocho.
+- La cobertura considera personas únicas con asistencia confirmada. Periodo, grupo y departamento modifican el panorama; la búsqueda por nombre y las pestañas solo modifican la lista. Los departamentos se ordenan por cantidad de personas sin registro y pueden desplegarse todos.
+- Pruebas del modelo verifican bajas, varias asistencias por persona, periodo, grupo, departamento pendiente, búsqueda sin tildes y selecciones vacías. Se comprobaron en navegador la selección de barras, la conservación de porcentajes al buscar, paginación y móvil sin desplazamiento horizontal.

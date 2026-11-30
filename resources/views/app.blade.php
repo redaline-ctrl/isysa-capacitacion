@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('assets/app.css') }}?v={{ filemtime(public_path('assets/app.css')) }}">
     <script src="{{ asset('assets/imports.js') }}?v={{ filemtime(public_path('assets/imports.js')) }}" defer></script>
     <script src="{{ asset('assets/matrix.js') }}?v={{ filemtime(public_path('assets/matrix.js')) }}" defer></script>
+    <script src="{{ asset('assets/coverage.js') }}?v={{ filemtime(public_path('assets/coverage.js')) }}" defer></script>
     <script src="{{ asset('assets/registration.js') }}?v={{ filemtime(public_path('assets/registration.js')) }}" defer></script>
     <script src="{{ asset('assets/app.js') }}?v={{ filemtime(public_path('assets/app.js')) }}" defer></script>
 </head>
