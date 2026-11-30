@@ -46,3 +46,12 @@
 - Una confirmación incompleta revirtió las altas de la transacción. Repetir los mismos archivos reutilizó el lote. Un reporte revisado reutilizó las participaciones existentes y conservó la calificación, la asistencia y el PDF anteriores.
 - Se comprobó que los cursos consecutivos con identidad vacía se vinculan al inicio de su bloque y que una fila separadora detiene esa asignación. Se recuperó un curso excluido de un lote confirmado y se verificaron el vínculo al colaborador original, la reutilización del lote de recuperación y la conservación de su constancia previa.
 - Se verificó que una CURP coincidente acepta el mismo nombre con distinto orden o tildes, que dos ediciones candidatas quedan en revisión y que una edición propuesta puede importarse con la calificación vacía y capturarse después con la cuenta de capturista.
+
+## Registro cotidiano de capacitaciones
+
+- Menú principal: Inicio, Colaboradores, Capacitaciones, Matriz y reportes. Coordinación accede a Importaciones e Historial de cambios desde Administración. Se conservan los registros anteriores.
+- Formulario conjunto: curso existente o nuevo, fechas, instructor, duración total en horas, modalidad explícita, selección múltiple por nombre/grupo/departamento y resultados. La selección y las notas se conservan al filtrar participantes. Asistencia inicial pendiente; el botón Todos asistieron permite aplicarla expresamente y revisar excepciones.
+- Agregar participantes reutiliza una capacitación existente y excluye a quienes ya están inscritos. El guardado es transaccional y rechaza duplicados, personas inactivas, notas fuera de rango y notas en modalidad sin calificación.
+- Seguimiento del equipo calcula asistencia registrada por año de inicio, grupo y departamento sobre colaboradores activos. Sin capacitación registrada significa ausencia de asistencia en la selección, no ausencia de formación en toda su vida laboral.
+- Se revisaron en navegador la selección persistente entre grupos, la asistencia en bloque sin guardar datos ficticios, los filtros de pendientes, Administración y el formulario en 390 px. Los perfiles suman únicamente horas registradas de capacitaciones con asistencia.
+- La prueba HTTP en MySQL aislado verificó permisos, reversión completa ante notas inválidas, rechazo de duplicados y reintentos, incorporación a capacitación existente, notas 0 y 9.5 y conservación exacta de las participaciones previas. Pasaron también las seis pruebas del analizador y las pruebas de la matriz.

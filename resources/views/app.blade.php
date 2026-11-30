@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ asset('assets/app.css') }}?v={{ filemtime(public_path('assets/app.css')) }}">
     <script src="{{ asset('assets/imports.js') }}?v={{ filemtime(public_path('assets/imports.js')) }}" defer></script>
     <script src="{{ asset('assets/matrix.js') }}?v={{ filemtime(public_path('assets/matrix.js')) }}" defer></script>
+    <script src="{{ asset('assets/registration.js') }}?v={{ filemtime(public_path('assets/registration.js')) }}" defer></script>
     <script src="{{ asset('assets/app.js') }}?v={{ filemtime(public_path('assets/app.js')) }}" defer></script>
 </head>
 <body data-api="{{ url('/api') }}">
@@ -26,16 +27,16 @@
         </header>
         <div class="login-layout">
             <section class="login-intro" aria-label="Bienvenida">
-                <p class="eyebrow">EL TALENTO ES NUESTRO ORIGEN</p>
-                <h1>Tu siguiente<br>gran <em>evolución.</em></h1>
-                <p>Un espacio para aprender,<br>crecer y transformar lo que viene.</p>
+                <p class="eyebrow">GESTIÓN DE RECURSOS HUMANOS</p>
+                <h1>Gestión de<br><em>capacitación ISYSA</em></h1>
+                <p>Consulta la matriz, registra capacitaciones<br>y da seguimiento a los resultados de tu equipo.</p>
                 <span class="login-location">Inspirado en nuestras salinas.</span>
             </section>
             <form id="login" class="login-card" method="post" aria-label="Iniciar sesión">
                 @csrf
                 <span class="login-orbit" aria-hidden="true">✧</span>
                 <h2>Bienvenido a Nébula</h2>
-                <p>El desarrollo empieza contigo.</p>
+                <p>Accede a la matriz de capacitación.</p>
                 <label for="login-email">Correo electrónico</label>
                 <input class="field" id="login-email" type="email" name="email" autocomplete="username" placeholder="tu.correo@isysa.com.mx" required>
                 <label for="login-password">Contraseña</label>
@@ -47,7 +48,7 @@
                 <p id="login-status" role="status" aria-live="polite">Conectando con el servidor…</p>
             </form>
         </div>
-        <footer class="login-footer"><span>ISYSA · El origen de algo extraordinario.</span><span>Personas. Conocimiento. Futuro.</span></footer>
+        <footer class="login-footer"><span>ISYSA · Gestión y seguimiento de capacitación.</span><span>Personas. Conocimiento. Futuro.</span></footer>
     </div>
     <div id="application" hidden>
         <aside id="sidebar">

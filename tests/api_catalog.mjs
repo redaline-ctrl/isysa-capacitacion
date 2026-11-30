@@ -65,4 +65,30 @@ export async function checkCatalogAndFlatImport({admin, staff, person, edition})
     assert.equal(refreshed.records.length,data.records.length,'Sin calificación conserva las inscripciones');
     await staff.send(`editions/${optional.id}/results`,422,{method:'PUT',payload:{results:[{id:emptyGrade.id,grade:8,attendance:'asistio',previous_grade:null,previous_attendance:'sin_capturar'}]}});
     console.log('Edición con permisos y concurrencia, bajas sin pérdida de historial e importación plana sobre 100 verificadas.');
+    // Atomic multi-person registration and preservation of existing results.
+    const base = await training();
+    const participants = base.people.filter(p=>p.active).slice(0,2).map(p=>({employee_id:p.id,attendance:'asistio',grade:null}));
+    const payload = {name:'CAPACITACION REGISTRO CONJUNTO',start_date:'2026-11-30',end_date:'2026-11-30',
+        instructor:'Instructor QA',duration_hours:2.5,requires_evaluation:false,participants};
+    await staff.post('trainings',403,payload);
+    await admin.post('trainings',422,{...payload,participants:[{...participants[0],grade:8}]});
+    assert.equal((await training()).courses.length,base.courses.length,'Invalid results roll back course and edition creation');
+    const created = await admin.post('trainings',201,payload);
+    let saved = await training();
+    assert.equal(saved.courses.length,base.courses.length+1);
+    assert.equal(saved.records.filter(r=>r.c===created.id).length,2);
+    assert.ok(saved.records.filter(r=>r.c===created.id).every(r=>r.attendance==='asistio' && r.g===null));
+    const courseId=saved.catalog.find(c=>c.name===payload.name).id;
+    await admin.post('trainings',409,{...payload,name:undefined,course_id:courseId});
+    await admin.post('trainings',409,{edition_id:created.id,participants});
+    assert.equal((await training()).records.length,saved.records.length,'Retries do not duplicate registrations');
+    const next=saved.people.find(p=>p.active && !participants.some(r=>r.employee_id===p.id));
+    await admin.post('trainings',201,{edition_id:created.id,participants:[{employee_id:next.id,attendance:'sin_capturar',grade:null}]});
+    saved=await training();
+    const graded=await admin.post('trainings',201,{...payload,name:'CAPACITACION CON NOTAS QA',requires_evaluation:true,
+        participants:[{...participants[0],grade:0},{...participants[1],grade:9.5}]});
+    const final=await training();
+    assert.deepEqual(final.records.filter(r=>r.c===graded.id).map(r=>Number(r.g)).sort((a,b)=>a-b),[0,9.5]);
+    assert.deepEqual(final.records.filter(r=>base.records.some(old=>old.id===r.id)),base.records,'Preexisting records remain unchanged');
+    console.log('Registro conjunto: permisos, transacción, duplicados, asistencia, notas cero y conservación de históricos verificados.');
 }

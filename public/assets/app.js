@@ -2,7 +2,7 @@
 
 const icons={home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',book:'<path d="M12 5v16M3 3h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6"/>',grid:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',file:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8M8 17h5"/>',check:'<path d="m5 12 4 4L19 6"/>',arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k]||icons.file}</svg>`;
-const navigationIcons = {inicio: 'home', colaboradores: 'users', cursos: 'book', matriz: 'grid', catalogos: 'book', importaciones: 'upload', bitacora: 'file'};
+const navigationIcons = {inicio: 'home', colaboradores: 'users', cursos: 'book', matriz: 'grid', administracion: 'file', importaciones: 'upload', bitacora: 'file'};
 Object.assign(icons, {
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="m3 3 18 18M10.6 5.1A12 12 0 0 1 12 5c6.5 0 10 7 10 7a16 16 0 0 1-3.1 4M6.1 6.1A18 18 0 0 0 2 12s3.5 7 10 7a12 12 0 0 0 5.9-1.9"/>',
@@ -22,8 +22,9 @@ const editionDates = course => course.date === course.end
     ? formatDate(course.date) : `${formatDate(course.date)} al ${formatDate(course.end)}`;
 const apiUrl = document.body.dataset.api;
 const attendance = {sin_capturar: 'Sin capturar', asistio: 'Asistió', no_asistio: 'No asistió'};
-const pages = {inicio: 'Inicio', colaboradores: 'Colaboradores', cursos: 'Cursos', matriz: 'Matriz y reportes'};
-const adminPages = {catalogos: 'Catálogos', importaciones: 'Importaciones', bitacora: 'Bitácora'};
+const pages = {inicio: 'Inicio', colaboradores: 'Colaboradores', cursos: 'Capacitaciones', matriz: 'Matriz y reportes'};
+const adminPages = {administracion: 'Administración'};
+const secondaryPages = {importaciones: 'Importaciones', bitacora: 'Historial de cambios'};
 let user = null;
 let csrf = '';
 let route = 'inicio';
@@ -33,7 +34,7 @@ let catalog = [];
 let records = [];
 let auditRequest = 0;
 let matrixState = MatrixModel.initial();
-let courseFilters = {query: '', mode: '', year: ''};
+let courseFilters = {query: '', mode: '', year: '', pending: ''};
 let globalPeopleQuery = '';
 
 async function api(path, method = 'GET', payload) {
@@ -73,7 +74,7 @@ function setSession(session) {
         catalog = [];
         records = [];
         matrixState = MatrixModel.initial();
-        courseFilters = {query: '', mode: '', year: ''};
+        courseFilters = {query: '', mode: '', year: '', pending: ''};
         globalPeopleQuery = '';
         $('#detail').close();
         $('#detail-body').replaceChildren();
@@ -145,7 +146,7 @@ function personIssues(person) {
 }
 
 function editionIssues(course) {
-    return [!course.instructor ? 'Instructor pendiente' : '', !course.hours ? 'Duración pendiente' : ''].filter(Boolean);
+    return [!course.instructor ? 'Instructor pendiente' : '', !course.hours ? 'Horas pendientes' : ''].filter(Boolean);
 }
 
 function peopleTable(list) {
@@ -176,7 +177,7 @@ function home() {
     const evaluated = new Set(courses.filter(course => course.eval).map(course => course.id));
     const stats = [
         [people.length, 'Colaboradores', 'users', 'colaboradores'],
-        [courses.length, 'Ediciones de cursos', 'book', 'cursos'],
+        [courses.length, 'Capacitaciones registradas', 'book', 'cursos'],
         [records.filter(row => row.g === null && evaluated.has(row.c)).length, 'Calificaciones pendientes', 'check', 'cursos'],
         [records.filter(row => row.certificate_id).length, 'Constancias adjuntas', 'file', 'colaboradores'],
     ];
@@ -184,7 +185,7 @@ function home() {
         ['cursos', 'check', 'Registrar resultados', 'Captura calificaciones y asistencia'],
         ['colaboradores', 'users', 'Consultar colaboradores', 'Explora el historial y sus constancias'],
         user.role === 'coordinador'
-            ? ['importaciones', 'upload', 'Importar reportes', 'Actualiza el padrón y las capacitaciones']
+            ? ['cursos', 'book', 'Registrar capacitación', 'Agrega el curso y sus participantes desde Capacitaciones']
             : ['matriz', 'grid', 'Consultar la matriz', 'Revisa resultados por persona y curso'],
     ];
     return `<section class="hero nebula-hero">
@@ -201,12 +202,13 @@ function home() {
             <div><strong>${count}</strong><span class="stat-label">${label}</span></div>
             <span class="stat-arrow" aria-hidden="true">↗</span></a>`).join('')}</div>
         ${(people.some(p => personIssues(p).length) || courses.some(c => editionIssues(c).length)) ?
-            `<p class="notice">Datos por completar: ${people.filter(p => personIssues(p).length).length} colaboradores y ${courses.filter(c => editionIssues(c).length).length} ediciones. Revisa sus perfiles para completar la información.</p>` : ''}
+            `<section class="panel pending-actions"><h2>Datos por completar</h2><div class="toolbar"><a class="btn" href="#colaboradores">${people.filter(p=>personIssues(p).length).length} colaboradores con datos pendientes</a><button class="btn" data-pending-courses="hours">${courses.filter(c=>!c.hours).length} capacitaciones sin horas</button><button class="btn" data-pending-courses="instructor">${courses.filter(c=>!c.instructor).length} sin instructor</button><button class="btn" data-pending-courses="attendance">${records.filter(r=>r.attendance==='sin_capturar').length} asistencias pendientes</button><button class="btn" data-pending-courses="grade">${records.filter(r=>r.g===null && evaluated.has(r.c)).length} notas pendientes</button></div></section>` : ''}
         <section class="work-section"><div class="section-heading"><p class="eyebrow">CONTINÚA DESDE AQUÍ</p>
         <h2>Tu espacio de trabajo</h2></div><div class="quick-links">
         ${tasks.map(([path, symbol, label, description]) =>
             `<a class="quick-link" href="#${path}">${icon(symbol)}<div><strong>${label}</strong><small>${description}</small></div><span aria-hidden="true">→</span></a>`).join('')}
         </div></section>
+        <section class="panel"><div class="panel-title"><h2>Seguimiento del equipo</h2><a href="#sin-capacitacion">${people.filter(p => p.active !== false && !records.some(r => r.p === p.id && r.attendance === 'asistio')).length} sin capacitación registrada →</a></div><p>Consulta quiénes no tienen asistencia registrada y revisa la cobertura por departamento.</p><a class="btn" href="#sin-capacitacion">Ver seguimiento</a></section>
         <section class="panel"><div class="panel-title"><h2>Colaboradores</h2><a href="#colaboradores">Ver todos →</a></div>
         ${peopleTable(people.slice(0, 3))}</section>`;
 }
@@ -223,6 +225,8 @@ function collaborators() {
         <select id="dept-filter" aria-label="Filtrar por departamento"><option value="">Todos los departamentos</option>${options('dept')}</select>
         <select id="status-filter" aria-label="Filtrar por estado"><option value="active">Activos</option><option value="inactive">Dados de baja</option><option value="all">Todos</option></select>
         <select id="pending-filter" aria-label="Filtrar datos pendientes"><option value="all">Todos los datos</option><option value="pending">Datos por completar</option></select>
+        <select id="training-filter" aria-label="Filtrar capacitación registrada"><option value="all">Toda la capacitación</option><option value="without">Sin capacitación registrada</option><option value="with">Con asistencia registrada</option></select>
+        <select id="training-year" aria-label="Año de capacitación"><option value="">Todo el historial</option>${[...new Set(courses.map(c=>c.date.slice(0,4)))].sort().reverse().map(y=>option(y,y)).join('')}</select>
         <span id="people-count" class="count"></span></div><section class="panel" id="people-table"></section>`;
 }
 
@@ -232,19 +236,23 @@ function filterPeople() {
     const department = $('#dept-filter').value;
     const status = $('#status-filter').value;
     const pending = $('#pending-filter').value;
+    const attended = attendedPeople($('#training-year').value);
+    const training = $('#training-filter').value;
     const filtered = people.filter(person => normalize(person.name + ' ' + person.key).includes(query) &&
         (!group || person.group === group) && (!department || person.dept === department) &&
         (status === 'all' || (status === 'inactive' ? person.active === false : person.active !== false)) &&
-        (pending !== 'pending' || personIssues(person).length));
+        (pending !== 'pending' || personIssues(person).length) &&
+        (training === 'all' || (training === 'with' ? attended.has(person.id) : !attended.has(person.id))));
     $('#people-table').innerHTML = peopleTable(filtered);
     $('#people-count').textContent = `${filtered.length} colaboradores`;
 }
 
 function coursePage() {
-    return head('Cursos y ediciones', 'Busca una capacitación y abre su edición para consultar asistencia y resultados.') +
+    return head('Capacitaciones', 'Registra cada fecha de un curso con sus participantes, asistencia y resultados.', user.role === 'coordinador' ? '<button class="btn primary" data-register-training>Registrar capacitación</button>' : '') +
         `<div class="toolbar course-filters"><input class="field" id="course-search" aria-label="Buscar cursos o instructores" placeholder="Buscar curso o instructor…" value="${escapeHtml(courseFilters.query)}">
         <select id="course-mode" aria-label="Filtrar modalidad de cursos"><option value="">Todas las modalidades</option><option value="graded" ${courseFilters.mode === 'graded' ? 'selected' : ''}>Con calificación</option><option value="ungraded" ${courseFilters.mode === 'ungraded' ? 'selected' : ''}>Sin calificación</option></select>
         <select id="course-year" aria-label="Filtrar año de cursos"><option value="">Todos los años</option>${[...new Set(courses.map(c=>c.date.slice(0,4)))].sort().reverse().map(y=>`<option value="${y}" ${courseFilters.year === y ? 'selected' : ''}>${y}</option>`).join('')}</select>
+        <select id="course-pending" aria-label="Filtrar datos pendientes"><option value="">Todos los datos</option>${[['grade','Notas pendientes'],['attendance','Asistencias pendientes'],['hours','Horas pendientes'],['instructor','Instructor pendiente']].map(([v,l])=>`<option value="${v}" ${courseFilters.pending === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <button class="btn" data-course-reset>Limpiar filtros</button><span id="course-count" class="count" role="status" aria-live="polite"></span></div>
         <div class="course-list" id="course-list"></div>`;
 }
@@ -253,14 +261,16 @@ function filterCourses() {
     if (!$('#course-list')) return;
     const list = courses.filter(c => normalize(c.name + ' ' + (c.instructor ?? '')).includes(normalize(courseFilters.query.trim())) &&
         (!courseFilters.mode || (courseFilters.mode === 'graded' ? Boolean(c.eval) : !c.eval)) &&
-        (!courseFilters.year || c.date.startsWith(courseFilters.year)));
-    $('#course-count').textContent = `${list.length} de ${courses.length} ediciones`;
+        (!courseFilters.year || c.date.startsWith(courseFilters.year)) && (!courseFilters.pending ||
+        (courseFilters.pending === 'hours' ? !c.hours : courseFilters.pending === 'instructor' ? !c.instructor :
+        records.some(r=>r.c===c.id && (courseFilters.pending === 'grade' ? c.eval && r.g===null : r.attendance==='sin_capturar')))));
+    $('#course-count').textContent = `${list.length} de ${courses.length} capacitaciones`;
     $('#course-list').innerHTML = list.map(course => `<section class="panel course">
         <p class="eyebrow">${course.eval ? 'CON CALIFICACIÓN · MÍNIMO 6' : 'SIN CALIFICACIÓN · SOLO ASISTENCIA'}</p>
         <h2>${escapeHtml(course.name)}</h2><p>${editionDates(course)}</p><p>${escapeHtml(course.instructor || 'Instructor pendiente')}</p>
         ${editionIssues(course).length ? `<p class="pending-data">${editionIssues(course).join(' · ')}</p>` : ''}
         <div class="course-bottom"><span class="count">${records.filter(row => row.c === course.id).length} participantes</span>
-        <button class="btn" data-course="${course.id}">Abrir edición →</button></div></section>`).join('') ||
+        <button class="btn" data-course="${course.id}">Ver capacitación →</button></div></section>`).join('') ||
         '<p class="notice">No hay ediciones que coincidan con la búsqueda y los filtros.</p>';
 }
 
@@ -326,9 +336,9 @@ function profile(id, tab = 'courses') {
     const metadata = [['Clave', person.key.startsWith('PENDIENTE-') ? '' : person.key], ['CURP', person.curp], ['Departamento', person.dept], ['Grupo', person.group], ['Puesto', person.role], ['Estado', person.active === false ? 'Dado de baja' : 'Activo']]
         .map(([label, value]) => `<div><span>${label}</span>${escapeHtml(value || 'Pendiente de completar')}</div>`).join('');
     const content = tab === 'courses'
-        ? table(['Curso', 'Fecha', 'Asistencia', 'Resultado'], rows.map(row => {
+        ? table(['Curso', 'Fecha', 'Horas', 'Asistencia', 'Resultado'], rows.map(row => {
             const course = courses.find(entry => entry.id === row.c);
-            return `<tr><td>${escapeHtml(course.name)}</td><td>${editionDates(course)}</td><td>${attendance[row.attendance]}</td><td>${badge(row, course)}</td></tr>`;
+            return `<tr><td>${escapeHtml(course.name)}</td><td>${editionDates(course)}</td><td>${escapeHtml(course.hours ?? 'Pendientes')}</td><td>${attendance[row.attendance]}</td><td>${badge(row, course)}</td></tr>`;
         }), 'Sin participaciones registradas.')
         : rows.map(row => {
             const course = courses.find(entry => entry.id === row.c);
@@ -341,7 +351,7 @@ function profile(id, tab = 'courses') {
     openDialog(`<p class="eyebrow">PERFIL DEL COLABORADOR</p><h1>${escapeHtml(person.name)}</h1>
         ${user.role === 'coordinador' ? `<p><button class="btn" data-edit-person="${id}">Editar colaborador</button></p>` : ''}
         ${personIssues(person).length ? `<p class="notice">Falta completar: ${personIssues(person).join(', ')}.</p>` : ''}
-        <div class="profile-meta">${metadata}</div><div class="tabs">${tabs}</div>${content}`);
+        <div class="profile-meta">${metadata}</div><p>${rows.filter(r=>r.attendance==='asistio').length} asistencias registradas · ${rows.filter(r=>r.attendance==='asistio').reduce((sum,r)=>sum+Number(courses.find(c=>c.id===r.c)?.hours || 0),0)} horas registradas. Las horas pendientes no se incluyen.</p><div class="tabs">${tabs}</div>${content}`);
 }
 
 function editPerson(id) {
@@ -362,7 +372,7 @@ function editPerson(id) {
 
 function editEdition(id) {
     const c = courses.find(item => item.id === id);
-    openDialog(`<h1>Editar edición</h1><h2>${escapeHtml(c.name)}</h2>
+    openDialog(`<h1>Editar capacitación</h1><h2>${escapeHtml(c.name)}</h2>
         <form class="catalog-form" data-edit-catalog="editions" data-record="${id}" data-revision="${c.revision}">
         <label>Fecha inicial<input class="field" name="start_date" type="date" required value="${c.date}"></label>
         <label>Fecha final<input class="field" name="end_date" type="date" required value="${c.end}"></label>
@@ -387,42 +397,23 @@ function openCourse(id) {
         return `<tr><td>${personCell(person)}</td><td><select name="attendance-${row.id}" aria-label="Asistencia de ${name}">${options}</select></td>
             <td>${grade}</td><td>${badge(row, course)}</td></tr>`;
     });
-    openDialog(`<p class="eyebrow">EDICIÓN DE CURSO</p><h1>${escapeHtml(course.name)}</h1>
+    openDialog(`<p class="eyebrow">CAPACITACIÓN REGISTRADA</p><h1>${escapeHtml(course.name)}</h1>
         <p>${editionDates(course)} ${escapeHtml(course.instructor ?? '')}</p>
-        ${user.role === 'coordinador' ? `<div class="course-actions"><button class="btn" data-edit-edition="${id}">Editar edición</button>
+        ${user.role === 'coordinador' ? `<div class="course-actions"><button class="btn" data-edit-edition="${id}">Editar capacitación</button><button class="btn" data-enroll-training="${id}">Agregar participantes</button>
         <form id="edition-evaluation" class="evaluation-mode" data-record="${id}"><label>Modalidad de registro<select name="evaluation" aria-label="Modalidad de registro"><option value="1" ${course.eval ? 'selected' : ''}>Con calificación (0 a 10)</option><option value="0" ${!course.eval ? 'selected' : ''} ${hasGrades ? 'disabled' : ''}>Sin calificación (solo asistencia)</option></select></label><button class="btn" type="submit">Aplicar modalidad</button></form></div>
         <p class="evaluation-hint">${hasGrades ? 'Ya hay notas guardadas en esta edición. Se conservan sus calificaciones.' : 'La modalidad se aplica a todos los participantes de esta edición. Sin calificación, solo se registra asistencia.'}</p>` : `<p class="notice">${course.eval ? 'Con calificación de 0 a 10.' : 'Sin calificación: registra únicamente la asistencia.'} El coordinador puede cambiar la modalidad.</p>`}
-        ${editionIssues(course).length ? `<p class="notice">${editionIssues(course).join(' · ')}. ${user.role === 'coordinador' ? 'Puedes completarlo en Editar edición.' : 'Solicita al coordinador completar los datos.'}</p>` : ''}
+        ${editionIssues(course).length ? `<p class="notice">${editionIssues(course).join(' · ')}. ${user.role === 'coordinador' ? 'Puedes completar las horas y el instructor en Editar capacitación.' : 'Solicita al coordinador completar los datos.'}</p>` : ''}
         <p>${rows.filter(r => r.attendance === 'sin_capturar').length} asistencias pendientes${course.eval ? ` · ${rows.filter(r => r.g === null).length} calificaciones pendientes` : ''}.</p>
         <div class="notice">${course.eval ? 'Calificaciones de 0 a 10. Se aprueba desde 6. Deja el campo vacío si falta capturar la nota.' : 'Captura la asistencia de esta edición.'}</div>
-        <form id="grades" data-edition="${id}">
+        <form id="grades" data-edition="${id}"><p><button class="btn" type="button" data-all-attended>Marcar todos como asistieron</button> <small>Revisa las excepciones antes de guardar.</small></p>
         ${table(['Participante', 'Asistencia', 'Calificación', 'Resultado'], fields, 'Aún no hay participantes.')}
         ${rows.length ? '<p><button class="btn primary" type="submit">Guardar resultados</button></p>' : ''}</form>`);
 }
 
-function catalogPage() {
-    const field = (name, label, attributes = 'required') => `<label>${label}<input class="field" name="${name}" ${attributes}></label>`;
-    const select = (name, label, options) => `<label>${label}<select name="${name}" required>
-        <option value="">Selecciona una opción</option>${options}</select></label>`;
-    const evaluation = select('requires_evaluation', 'Modalidad de registro', option('1', 'Con calificación (0 a 10)') + option('0', 'Sin calificación (solo asistencia)'));
-    const form = (type, title, fields) => `<section class="panel course"><h2>${title}</h2>
-        <form class="catalog-form" data-catalog="${type}">${fields}<button class="btn primary" type="submit">Guardar</button></form></section>`;
-    return head('Catálogos', 'Registra colaboradores, cursos, ediciones y participaciones.') + `<div class="course-list">
-        ${form('employees', 'Nuevo colaborador',
-            field('employee_key', 'Clave', 'required maxlength="40"') + field('name', 'Nombre', 'required maxlength="200"') +
-            field('department', 'Departamento', 'required maxlength="160"') + field('job_title', 'Puesto', 'required maxlength="200"') +
-            select('staff_group', 'Grupo', option('Confianza', 'Confianza') + option('Sindicato', 'Sindicato')) +
-            field('curp', 'CURP', 'required minlength="18" maxlength="18"'))}
-        ${form('courses', 'Nuevo curso', field('name', 'Nombre', 'required maxlength="255"') + evaluation)}
-        ${form('editions', 'Nueva edición',
-            select('course_id', 'Curso', catalog.map(course => option(course.id, course.name)).join('')) +
-            field('start_date', 'Fecha inicial', 'required type="date"') + field('end_date', 'Fecha final', 'required type="date"') +
-            field('instructor', 'Instructor', 'maxlength="200"') +
-            field('duration_hours', 'Horas', 'type="number" min="0.01" step="0.01" max="99999.99"') + evaluation)}
-        ${form('participations', 'Nueva participación',
-            select('employee_id', 'Colaborador', people.filter(person => person.active !== false).map(person => option(person.id, person.name + ' · ' + person.key)).join('')) +
-            select('edition_id', 'Edición', courses.map(course => option(course.id, course.name + ' · ' + editionDates(course))).join('')))}
-        </div>`;
+function administration() {
+    return head('Administración', 'Herramientas de apoyo para el coordinador.') + `<div class="course-list">
+        <section class="panel course"><h2>Historial de cambios</h2><p>Consulta quién creó o modificó los registros. Se conserva la trazabilidad.</p><a class="btn" href="#bitacora">Ver historial</a></section>
+        <section class="panel course"><h2>Importaciones</h2><p>Consulta las cargas anteriores o utiliza una carga masiva cuando sea necesario. Para el registro cotidiano usa Capacitaciones.</p><a class="btn" href="#importaciones">Abrir importaciones</a></section></div>`;
 }
 
 async function loadAudit(page = 1) {
@@ -443,29 +434,31 @@ async function loadAudit(page = 1) {
 
 function render() {
     if (!user) return;
-    const screens = {inicio: home, colaboradores: collaborators, cursos: coursePage, matriz: matrix};
+    const screens = {inicio: home, colaboradores: collaborators, cursos: coursePage, matriz: matrix, 'sin-capacitacion': coveragePage};
     if (user.role === 'coordinador') {
-        screens.catalogos = catalogPage;
+        screens.administracion = administration;
+        screens.catalogos = administration;
         screens.importaciones = sircePage;
-        screens.bitacora = () => head('Bitácora', 'Consulta las altas y los cambios de resultados y constancias.') +
-            '<section class="panel" id="audit">Cargando bitácora…</section>';
+        screens.bitacora = () => head('Historial de cambios', 'Consulta las altas y los cambios de resultados y constancias.', '<a class="btn" href="#administracion">Volver a Administración</a>') +
+            '<section class="panel" id="audit">Cargando historial…</section>';
     }
     const hash = location.hash.slice(1);
     route = Object.hasOwn(screens, hash) ? hash : 'inicio';
     $('#main').classList.toggle('matrix-page', route === 'matriz');
     $('#main').classList.toggle('matrix-focused', route === 'matriz' && matrixState.focused);
-    $('#crumb').textContent = pages[route] ?? adminPages[route];
+    $('#crumb').textContent = pages[route] ?? adminPages[route] ?? secondaryPages[route] ?? (route === 'sin-capacitacion' ? 'Seguimiento del equipo' : 'Administración');
     $('#global-search').placeholder = route === 'cursos' ? 'Buscar curso o instructor…' : 'Buscar colaborador o clave…';
     $('#global-search').setAttribute('aria-label', route === 'cursos' ? 'Buscar curso o instructor' : 'Buscar colaborador o clave');
     $('#global-search').value = route === 'cursos' ? courseFilters.query : globalPeopleQuery;
     for (const link of document.querySelectorAll('[data-nav]')) {
-        link.classList.toggle('active', link.dataset.nav === route);
-        if (link.dataset.nav === route) link.setAttribute('aria-current', 'page');
+        link.classList.toggle('active', link.dataset.nav === (['bitacora', 'importaciones', 'catalogos'].includes(route) ? 'administracion' : route));
+        if (link.dataset.nav === (['bitacora', 'importaciones', 'catalogos'].includes(route) ? 'administracion' : route)) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
     }
     $('#main').innerHTML = screens[route]();
     if (route === 'matriz') updateMatrix();
     if (route === 'colaboradores') filterPeople();
+    if (route === 'sin-capacitacion') filterCoverage();
     if (route === 'cursos') filterCourses();
     if (route === 'bitacora') void loadAudit();
     if (route === 'importaciones') {
@@ -546,11 +539,15 @@ document.addEventListener('click', event => {
     }
     if (button.id === 'menu-scrim') closeMobileNavigation();
     if (button.id === 'export') exportCSV();
+    if (button.dataset.pendingCourses) { courseFilters.pending=button.dataset.pendingCourses; if (location.hash==='#cursos') render(); else location.hash='cursos'; }
+    if (button.hasAttribute('data-register-training')) registerTraining();
+    if (button.dataset.enrollTraining) registerTraining(Number(button.dataset.enrollTraining));
+    if (button.hasAttribute('data-all-attended')) $('#grades').querySelectorAll('select[name^="attendance-"]').forEach(s => { s.value = 'asistio'; });
     if (button.hasAttribute('data-add-person')) editPerson(null);
     if (button.dataset.editPerson) editPerson(Number(button.dataset.editPerson));
     if (button.dataset.editEdition) editEdition(Number(button.dataset.editEdition));
     if (button.hasAttribute('data-course-reset')) {
-        courseFilters = {query: '', mode: '', year: ''};
+        courseFilters = {query: '', mode: '', year: '', pending: ''};
         render();
         $('#course-search').focus();
     }
@@ -685,9 +682,9 @@ document.addEventListener('change', async event => {
         updateMatrix();
         document.querySelector(`#${input.id}`)?.focus();
     }
-    if (['group-filter', 'dept-filter', 'status-filter', 'pending-filter'].includes(input.id)) filterPeople();
-    if (input.id === 'course-mode' || input.id === 'course-year') {
-        courseFilters[input.id === 'course-mode' ? 'mode' : 'year'] = input.value;
+    if (['group-filter', 'dept-filter', 'status-filter', 'pending-filter', 'training-filter', 'training-year'].includes(input.id)) filterPeople();
+    if (['course-mode', 'course-year', 'course-pending'].includes(input.id)) {
+        courseFilters[{'course-mode':'mode','course-year':'year','course-pending':'pending'}[input.id]] = input.value;
         filterCourses();
     }
     if (!input.dataset.pdf || !input.files[0]) return;
