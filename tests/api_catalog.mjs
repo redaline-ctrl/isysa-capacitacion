@@ -70,10 +70,11 @@ export async function checkCatalogAndFlatImport({admin, staff, person, edition})
     const participants = base.people.filter(p=>p.active).slice(0,2).map(p=>({employee_id:p.id,attendance:'asistio',grade:null}));
     const payload = {name:'CAPACITACION REGISTRO CONJUNTO',start_date:'2026-11-30',end_date:'2026-11-30',
         instructor:'Instructor QA',duration_hours:2.5,requires_evaluation:false,participants};
-    await staff.post('trainings',403,payload);
+    await staff.post('catalog/employees',403,{});
+    await staff.post('trainings',422,{...payload,participants:[{...participants[0],grade:8}]});
     await admin.post('trainings',422,{...payload,participants:[{...participants[0],grade:8}]});
     assert.equal((await training()).courses.length,base.courses.length,'Invalid results roll back course and edition creation');
-    const created = await admin.post('trainings',201,payload);
+    const created = await staff.post('trainings',201,payload);
     let saved = await training();
     assert.equal(saved.courses.length,base.courses.length+1);
     assert.equal(saved.records.filter(r=>r.c===created.id).length,2);
@@ -83,7 +84,7 @@ export async function checkCatalogAndFlatImport({admin, staff, person, edition})
     await admin.post('trainings',409,{edition_id:created.id,participants});
     assert.equal((await training()).records.length,saved.records.length,'Retries do not duplicate registrations');
     const next=saved.people.find(p=>p.active && !participants.some(r=>r.employee_id===p.id));
-    await admin.post('trainings',201,{edition_id:created.id,participants:[{employee_id:next.id,attendance:'sin_capturar',grade:null}]});
+    await staff.post('trainings',201,{edition_id:created.id,participants:[{employee_id:next.id,attendance:'sin_capturar',grade:null}]});
     saved=await training();
     const graded=await admin.post('trainings',201,{...payload,name:'CAPACITACION CON NOTAS QA',requires_evaluation:true,
         participants:[{...participants[0],grade:0},{...participants[1],grade:9.5}]});

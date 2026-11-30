@@ -68,3 +68,9 @@
 - Botón Agregar curso visible junto al selector activa la creación del nombre nuevo dentro del registro conjunto. Se verificó que el campo se habilita y es obligatorio; la creación sigue usando el guardado transaccional existente.
 - Se retiraron Administración y sus pantallas de la navegación. Se conservan los registros históricos y los controles de acceso del servidor. Indicadores, accesos y menú incorporan colores, profundidad y efectos compatibles con pausa de animación y movimiento reducido.
 - Se revisaron en navegador las dos vistas, salto de cursos, apertura de resultados, nuevo curso, cuatro entradas del menú y móvil sin desbordamiento horizontal. Las pruebas del modelo de matriz siguen pasando.
+
+## Registro de capacitaciones por practicantes
+
+- El rol capturista puede registrar capacitaciones (incluyendo cursos nuevos dentro del formulario conjunto) y agregar participantes a las existentes. La interfaz muestra estas acciones para ambos roles.
+- Se mantienen exclusivos de coordinación el alta y edición del padrón, edición de datos de capacitaciones existentes, cambio de modalidad, importaciones e historial administrativo. El endpoint de registro continúa exigiendo sesión activa y CSRF.
+- La prueba HTTP aislada registra una capacitación y participantes con la cuenta capturista, y conserva las comprobaciones que rechazan cambios de padrón y edición de capacitaciones para ese rol.

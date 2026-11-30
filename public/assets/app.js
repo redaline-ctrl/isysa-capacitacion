@@ -205,9 +205,7 @@ function home() {
     const tasks = [
         ['cursos', 'check', 'Registrar resultados', 'Captura calificaciones y asistencia'],
         ['colaboradores', 'users', 'Consultar colaboradores', 'Explora el historial y sus constancias'],
-        user.role === 'coordinador'
-            ? ['cursos', 'book', 'Registrar capacitación', 'Agrega el curso y sus participantes desde Capacitaciones']
-            : ['matriz', 'grid', 'Consultar la matriz', 'Revisa resultados por persona y curso'],
+        ['cursos', 'book', 'Registrar capacitación', 'Agrega el curso y sus participantes desde Capacitaciones'],
     ];
     return `<section class="hero nebula-hero">
         <div class="nebula-scene" aria-hidden="true"></div><div class="nebula-haze" aria-hidden="true"></div>
@@ -268,7 +266,7 @@ function filterPeople() {
 }
 
 function coursePage() {
-    return head('Capacitaciones', 'Registra cada fecha de un curso con sus participantes, asistencia y resultados.', user.role === 'coordinador' ? '<button class="btn primary" data-register-training>Registrar capacitación</button>' : '') +
+    return head('Capacitaciones', 'Registra cada fecha de un curso con sus participantes, asistencia y resultados.', '<button class="btn primary" data-register-training>Registrar capacitación</button>') +
         `<div class="toolbar course-filters"><input class="field" id="course-search" aria-label="Buscar cursos o instructores" placeholder="Buscar curso o instructor…" value="${escapeHtml(courseFilters.query)}">
         <select id="course-mode" aria-label="Filtrar modalidad de cursos"><option value="">Todas las modalidades</option><option value="graded" ${courseFilters.mode === 'graded' ? 'selected' : ''}>Con calificación</option><option value="ungraded" ${courseFilters.mode === 'ungraded' ? 'selected' : ''}>Sin calificación</option></select>
         <select id="course-year" aria-label="Filtrar año de cursos"><option value="">Todos los años</option>${[...new Set(courses.map(c=>c.date.slice(0,4)))].sort().reverse().map(y=>`<option value="${y}" ${courseFilters.year === y ? 'selected' : ''}>${y}</option>`).join('')}</select>
@@ -426,7 +424,8 @@ function openCourse(id) {
     });
     openDialog(`<p class="eyebrow">CAPACITACIÓN REGISTRADA</p><h1>${escapeHtml(course.name)}</h1>
         <p>${editionDates(course)} ${escapeHtml(course.instructor ?? '')}</p>
-        ${user.role === 'coordinador' ? `<div class="course-actions"><button class="btn" data-edit-edition="${id}">Editar capacitación</button><button class="btn" data-enroll-training="${id}">Agregar participantes</button>
+        <p><button class="btn" data-enroll-training="${id}">Agregar participantes</button></p>
+        ${user.role === 'coordinador' ? `<div class="course-actions"><button class="btn" data-edit-edition="${id}">Editar capacitación</button>
         <form id="edition-evaluation" class="evaluation-mode" data-record="${id}"><label>Modalidad de registro<select name="evaluation" aria-label="Modalidad de registro"><option value="1" ${course.eval ? 'selected' : ''}>Con calificación (0 a 10)</option><option value="0" ${!course.eval ? 'selected' : ''} ${hasGrades ? 'disabled' : ''}>Sin calificación (solo asistencia)</option></select></label><button class="btn" type="submit">Aplicar modalidad</button></form></div>
         <p class="evaluation-hint">${hasGrades ? 'Ya hay notas guardadas en esta edición. Se conservan sus calificaciones.' : 'La modalidad se aplica a todos los participantes de esta edición. Sin calificación, solo se registra asistencia.'}</p>` : `<p class="notice">${course.eval ? 'Con calificación de 0 a 10.' : 'Sin calificación: registra únicamente la asistencia.'} El coordinador puede cambiar la modalidad.</p>`}
         ${editionIssues(course).length ? `<p class="notice">${editionIssues(course).join(' · ')}. ${user.role === 'coordinador' ? 'Puedes completar las horas y el instructor en Editar capacitación.' : 'Solicita al coordinador completar los datos.'}</p>` : ''}
