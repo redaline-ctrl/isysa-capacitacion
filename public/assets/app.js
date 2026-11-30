@@ -24,7 +24,7 @@ const editionDates = course => course.date === course.end
 const apiUrl = document.body.dataset.api;
 const attendance = {sin_capturar: 'Sin capturar', asistio: 'Asistió', no_asistio: 'No asistió'};
 const pages = {inicio: 'Inicio', colaboradores: 'Colaboradores', cursos: 'Capacitaciones', matriz: 'Matriz y reportes'};
-const adminPages = {administracion: 'Administración'};
+const adminPages = {};
 const secondaryPages = {importaciones: 'Importaciones', bitacora: 'Historial de cambios'};
 let user = null;
 let csrf = '';
@@ -35,6 +35,7 @@ let catalog = [];
 let records = [];
 let auditRequest = 0;
 let matrixState = MatrixModel.initial();
+let matrixLayout = 'grid';
 let courseFilters = {query: '', mode: '', year: '', pending: ''};
 let globalPeopleQuery = '';
 let openPendingPeople = false;
@@ -91,9 +92,9 @@ function setSession(session) {
     }
     $('#account').textContent = initials(user.name);
     $('#account').title = `${user.name} · ${user.role}`;
-    const navigation = user.role === 'coordinador' ? {...pages, ...adminPages} : pages;
+    const navigation = pages;
     $('nav').innerHTML = Object.entries(navigation).map(([id, label]) =>
-        `<a href="#${id}" data-nav="${id}">${icon(navigationIcons[id])}<span>${label}</span></a>`).join('');
+        `<a href="#${id}" data-nav="${id}"><span class="nav-glyph">${icon(navigationIcons[id])}</span><span class="nav-copy">${label}<small>${({inicio:'Tu panorama de hoy',colaboradores:'Personas e historiales',cursos:'Cursos y resultados',matriz:'Explora y compara'})[id]}</small></span><span class="nav-chevron" aria-hidden="true">›</span></a>`).join('');
 }
 
 async function loadTraining() {
@@ -218,14 +219,14 @@ function home() {
         <a href="#matriz" class="btn primary">${icon('grid')} Ver matriz</a></div>
         </section>
         <div class="stats">${stats.map(([count, label, symbol, destination]) =>
-            `<a class="stat" href="#${destination}"><span class="stat-icon">${icon(symbol)}</span>
+            `<a class="stat dashboard-stat stat-${symbol}" href="#${destination}"><span class="stat-icon">${icon(symbol)}</span>
             <div><strong>${count}</strong><span class="stat-label">${label}</span></div>
             <span class="stat-arrow" aria-hidden="true">↗</span></a>`).join('')}</div>
         ${pendingOverview()}
         <section class="work-section"><div class="section-heading"><p class="eyebrow">CONTINÚA DESDE AQUÍ</p>
         <h2>Tu espacio de trabajo</h2></div><div class="quick-links">
         ${tasks.map(([path, symbol, label, description]) =>
-            `<a class="quick-link" href="#${path}">${icon(symbol)}<div><strong>${label}</strong><small>${description}</small></div><span aria-hidden="true">→</span></a>`).join('')}
+            `<a class="quick-link action-card action-${symbol}" href="#${path}"><span class="action-card-icon">${icon(symbol)}</span><div><strong>${label}</strong><small>${description}</small></div><span class="action-card-arrow" aria-hidden="true">↗</span></a>`).join('')}
         </div></section>
         ${coveragePreview()}
         <section class="panel"><div class="panel-title"><h2>Colaboradores</h2><a href="#colaboradores">Ver todos →</a></div>
@@ -307,6 +308,7 @@ function matrix() {
         ${choices('status','Estado del colaborador',[['active','Activos'],['inactive','Dados de baja'],['all','Todos']])}
         </div></details><div class="matrix-filter-bottom"><label class="matrix-check"><input type="checkbox" data-matrix-filter="enrolled" ${matrixState.enrolled ? 'checked' : ''}> Solo colaboradores con cursos en la selección</label>
         <button class="text-button" data-matrix-reset>Restablecer filtros</button></div></section>
+        <div class="matrix-display-bar"><div class="matrix-layout" role="group" aria-label="Visualización de la matriz"><button class="btn" data-matrix-layout="grid" aria-pressed="${matrixLayout==='grid'}">${icon('grid')} Matriz visual</button><button class="btn" data-matrix-layout="people" aria-pressed="${matrixLayout==='people'}">${icon('users')} Por persona</button></div><span>Selecciona un resultado para consultar la capacitación</span></div>
         <div class="matrix-chips" role="group" aria-label="Filtrar por resultado">${[['all','Todos'],['pending','Notas pendientes'],['passed','Aprobados'],['failed','No aprobados'],['ungraded','Sin calificación']].map(([v,l])=>`<button class="btn" data-matrix-result="${v}" aria-pressed="${matrixState.result === v}">${l}</button>`).join('')}</div>
         <div id="matrix-view"></div>`;
 }
@@ -325,16 +327,22 @@ function updateMatrix() {
     const start = data.coursePage * matrixState.courseSize;
     const personStart = data.peoplePage * matrixState.pageSize;
     const pager = (type, page, pages, label) => `<div class="matrix-pager"><button class="btn" data-matrix-page="${type}" data-step="-1" aria-label="${label} anteriores" ${page === 0 ? 'disabled' : ''}>Anterior</button><span>${label} <b>${page + 1}</b> de ${pages}</span><button class="btn" data-matrix-page="${type}" data-step="1" aria-label="${label} siguientes" ${page + 1 >= pages ? 'disabled' : ''}>Siguiente</button></div>`;
-    const columns = ['Colaborador', ...data.visibleCourses.map(c=>`<button class="matrix-course" data-course="${c.id}" title="Abrir edición de ${escapeHtml(c.name)}">${escapeHtml(c.name)}</button><small>${editionDates(c)}</small><small>${c.eval ? 'Con calificación' : 'Solo asistencia'}</small>`)];
-    const rows = data.visiblePeople.map(p=>`<tr><th scope="row"><button class="matrix-person" data-person="${p.id}">${escapeHtml(p.name)}<small>${escapeHtml(p.key.startsWith('PENDIENTE-') ? 'Clave pendiente' : p.key)} · ${escapeHtml(p.group)}</small></button></th>${data.visibleCourses.map(c=>{
+    const columns = ['Colaborador', ...data.visibleCourses.map((c,index)=>`<span class="matrix-course-index">CURSO ${String(start+index+1).padStart(2,'0')}</span><button class="matrix-course" data-course="${c.id}" title="Abrir edición de ${escapeHtml(c.name)}">${escapeHtml(c.name)}</button><small>${editionDates(c)}</small><small>${c.eval ? 'Con calificación' : 'Solo asistencia'}</small>`)];
+    const rows = data.visiblePeople.map(p=>`<tr><th scope="row"><button class="matrix-person" data-person="${p.id}"><span class="matrix-avatar">${escapeHtml(initials(p.name))}</span><span>${escapeHtml(p.name)}<small>${escapeHtml(p.key.startsWith('PENDIENTE-') ? 'Clave pendiente' : p.key)} · ${escapeHtml(p.group)}</small></span></button></th>${data.visibleCourses.map(c=>{
         const r = data.byPair.get(`${p.id}-${c.id}`);
         if (!r) return '<td><span class="matrix-empty" title="Sin inscripción en esta edición">—</span></td>';
-        const content = c.eval ? badge(r,c) : `<span class="badge ${r.attendance === 'asistio' ? 'green' : r.attendance === 'no_asistio' ? 'red' : 'orange'}">${attendance[r.attendance]}</span><small>Sin calificación</small>`;
-        return `<td><button class="matrix-cell ${MatrixModel.matches(r,c,matrixState.result) ? '' : 'matrix-muted'}" data-course="${c.id}" aria-label="Abrir ${escapeHtml(c.name)} para consultar a ${escapeHtml(p.name)}">${content}</button></td>`;
+        const tone = c.eval ? r.g===null?'pending':r.g>=6?'passed':'failed' : r.attendance==='asistio'?'attendance':r.attendance==='no_asistio'?'failed':'pending';
+        const content = c.eval ? `<strong class="matrix-score">${r.g===null?'…':r.g}<small>${r.g===null?'Por capturar':'/ 10'}</small></strong><span>${r.g===null?'Nota pendiente':r.g>=6?'Aprobado':'No aprobado'}</span>` : `${icon(r.attendance==='asistio'?'check':'clock')}<span>${attendance[r.attendance]}</span><small>Solo asistencia</small>`;
+        return `<td><button class="matrix-cell matrix-tone-${tone} ${MatrixModel.matches(r,c,matrixState.result) ? '' : 'matrix-muted'}" data-course="${c.id}" aria-label="Abrir ${escapeHtml(c.name)} para consultar a ${escapeHtml(p.name)}">${content}</button></td>`;
     }).join('')}</tr>`);
-    $('#matrix-view').innerHTML = `<div class="matrix-summary" role="status" aria-live="polite"><span><b>${data.filteredPeople.length}</b> colaboradores</span><span><b>${data.total}</b> participaciones</span><span><b>${data.pending}</b> notas pendientes</span><span><b>${data.ungraded}</b> sin calificación</span></div>
-        <section class="panel matrix-panel"><div class="matrix-section-head"><p>Ediciones ${data.filteredCourses.length ? start + 1 : 0}–${Math.min(start+matrixState.courseSize,data.filteredCourses.length)} de ${data.filteredCourses.length}<small>Selecciona un curso o un resultado para abrir su edición.</small></p><button class="btn" data-matrix-focus>${matrixState.focused ? 'Mostrar filtros' : 'Ampliar vista'}</button>${pager('course',data.coursePage,data.coursePages,'Grupo de cursos')}</div>
-        ${!data.filteredCourses.length ? '<p class="empty">No hay cursos que coincidan con los filtros.</p>' : `<div class="matrix-scroll"><table class="compact-matrix" style="--matrix-columns:${data.visibleCourses.length}"><thead><tr>${columns.map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${columns.length}" class="empty">No hay colaboradores que coincidan. Puedes restablecer los filtros o desactivar “Solo colaboradores con cursos”.</td></tr>`}</tbody></table></div>`}
+    const personCards = data.visiblePeople.map(p=>`<article class="matrix-person-panel"><button class="matrix-person" data-person="${p.id}"><span class="matrix-avatar">${escapeHtml(initials(p.name))}</span><span>${escapeHtml(p.name)}<small>${escapeHtml(p.group)} · ${escapeHtml(p.key.startsWith('PENDIENTE-')?'Clave pendiente':p.key)}</small></span><span class="matrix-profile-arrow">↗</span></button><div class="matrix-person-results">${data.visibleCourses.map(c=>{
+        const row=data.byPair.get(`${p.id}-${c.id}`);
+        const tone=!row?'empty':c.eval?(row.g===null?'pending':row.g>=6?'passed':'failed'):row.attendance==='asistio'?'attendance':row.attendance==='no_asistio'?'failed':'pending';
+        return `<${row?'button':'div'} ${row?`data-course="${c.id}"`:''} class="matrix-person-result matrix-tone-${tone}"><span>${escapeHtml(c.name)}<small>${editionDates(c)}</small></span><b>${!row?'Sin inscripción':c.eval?(row.g===null?'Nota pendiente':row.g+' / 10'):attendance[row.attendance]}</b></${row?'button':'div'}>`;
+    }).join('')}</div></article>`).join('');
+    $('#matrix-view').innerHTML = `<div class="matrix-insights" role="status" aria-live="polite">${[[data.filteredPeople.length,'Colaboradores','users','cyan'],[data.total,'Participaciones','book','violet'],[data.pending,'Notas pendientes','clock','amber'],[data.ungraded,'Solo asistencia','check','mint']].map(([n,l,i,t])=>`<div class="matrix-insight ${t}"><span>${icon(i)}</span><div><strong>${n}</strong><small>${l}</small></div></div>`).join('')}</div>
+        <section class="panel matrix-panel"><div class="matrix-section-head"><p>Ediciones ${data.filteredCourses.length ? start + 1 : 0}–${Math.min(start+matrixState.courseSize,data.filteredCourses.length)} de ${data.filteredCourses.length}<small>Selecciona un curso o un resultado para abrir su edición.</small></p><button class="btn" data-matrix-focus>${matrixState.focused ? 'Mostrar filtros' : 'Ampliar vista'}</button><label class="matrix-course-jump">Saltar a cursos<select id="matrix-course-jump" aria-label="Saltar a grupo de cursos">${Array.from({length:data.coursePages},(_,i)=>`<option value="${i}" ${i===data.coursePage?'selected':''}>${i*matrixState.courseSize+1}–${Math.min((i+1)*matrixState.courseSize,data.filteredCourses.length)} de ${data.filteredCourses.length}</option>`).join('')}</select></label>${pager('course',data.coursePage,data.coursePages,'Grupo de cursos')}</div>
+        ${!data.filteredCourses.length ? '<p class="empty">No hay cursos que coincidan con los filtros.</p>' : matrixLayout==='people' ? `<div class="matrix-person-panels">${personCards || '<p class="empty">No hay colaboradores en la selección.</p>'}</div>` : `<div class="matrix-scroll"><table class="compact-matrix" style="--matrix-columns:${data.visibleCourses.length}"><thead><tr>${columns.map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${columns.length}" class="empty">No hay colaboradores que coincidan. Puedes restablecer los filtros o desactivar “Solo colaboradores con cursos”.</td></tr>`}</tbody></table></div>`}
         <div class="matrix-section-head matrix-footer"><p>Colaboradores ${data.filteredPeople.length ? personStart+1 : 0}–${Math.min(personStart+matrixState.pageSize,data.filteredPeople.length)} de ${data.filteredPeople.length}</p>
         <label>Filas<select id="matrix-page-size" aria-label="Colaboradores por página">${[6,12,24].map(n=>`<option ${matrixState.pageSize === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>Página<select id="matrix-person-page" aria-label="Ir a página de colaboradores">${Array.from({length:data.peoplePages},(_,i)=>`<option value="${i}" ${data.peoplePage === i ? 'selected' : ''}>${i+1}</option>`).join('')}</select></label>${pager('people',data.peoplePage,data.peoplePages,'Página')}</div></section><p class="matrix-legend">— Sin inscripción · Las notas vacías siguen pendientes. Los cursos sin calificación se controlan por asistencia. La exportación incluye todos los resultados de los filtros, sin limitarse a la página visible.</p>`;
@@ -454,13 +462,6 @@ async function loadAudit(page = 1) {
 function render() {
     if (!user) return;
     const screens = {inicio: home, colaboradores: collaborators, cursos: coursePage, matriz: matrix, 'sin-capacitacion': coveragePage};
-    if (user.role === 'coordinador') {
-        screens.administracion = administration;
-        screens.catalogos = administration;
-        screens.importaciones = sircePage;
-        screens.bitacora = () => head('Historial de cambios', 'Consulta las altas y los cambios de resultados y constancias.', '<a class="btn" href="#administracion">Volver a Administración</a>') +
-            '<section class="panel" id="audit">Cargando historial…</section>';
-    }
     const hash = location.hash.slice(1);
     route = Object.hasOwn(screens, hash) ? hash : 'inicio';
     $('#main').classList.toggle('matrix-page', route === 'matriz');
@@ -574,6 +575,7 @@ document.addEventListener('click', event => {
         render();
         $('#course-search').focus();
     }
+    if (button.dataset.matrixLayout) { matrixLayout=button.dataset.matrixLayout; render(); document.querySelector(`[data-matrix-layout="${matrixLayout}"]`)?.focus(); }
     if (button.dataset.matrixPage) {
         const field = button.dataset.matrixPage === 'course' ? 'coursePage' : 'peoplePage';
         matrixState[field] += Number(button.dataset.step);
@@ -697,8 +699,10 @@ document.addEventListener('change', async event => {
         matrixState.coursePage = 0;
         updateMatrix();
     }
+    if (input.id === 'matrix-course-jump') { matrixState.coursePage=Number(input.value);updateMatrix();$('#matrix-course-jump').focus(); }
     if (input.id === 'matrix-page-size' || input.id === 'matrix-person-page') {
-        if (input.id === 'matrix-page-size') {
+        if (input.id === 'matrix-course-jump') { matrixState.coursePage=Number(input.value);updateMatrix();$('#matrix-course-jump').focus(); }
+    if (input.id === 'matrix-page-size') {
             matrixState.pageSize = Number(input.value);
             matrixState.peoplePage = 0;
         } else matrixState.peoplePage = Number(input.value);

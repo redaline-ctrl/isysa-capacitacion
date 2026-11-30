@@ -8,7 +8,7 @@ function registerTraining(editionId = null) {
         <p>${existing ? escapeHtml(existing.name)+' · '+editionDates(existing) : 'Registra el curso y a todo el grupo en un solo paso.'}</p>
         <form id="training-registration">
         ${!existing ? `<fieldset class="registration-section"><legend>1. Curso y fecha</legend><div class="registration-fields">
-        <label>Curso<select id="registration-course" name="course_id" required><option value="">Selecciona un curso</option>${catalog.map(c=>option(c.id,c.name)).join('')}<option value="new">+ Crear un nuevo curso</option></select></label>
+        <div class="registration-course-choice"><label>Curso<select id="registration-course" name="course_id" required><option value="">Selecciona un curso</option>${catalog.map(c=>option(c.id,c.name)).join('')}<option value="new">+ Crear un nuevo curso</option></select></label><button type="button" class="btn new-course-button" data-new-course>+ Agregar curso</button></div>
         <label id="registration-name-label" hidden>Nombre del nuevo curso<input class="field" name="name" maxlength="255" disabled></label>
         <label>Fecha inicial<input class="field" name="start_date" type="date" required></label><label>Fecha final<input class="field" name="end_date" type="date" required></label>
         <label>Instructor<input class="field" name="instructor" maxlength="200" placeholder="Se puede completar después"></label>
@@ -77,6 +77,10 @@ document.addEventListener('change', event=>{
 });
 document.addEventListener('click',event=>{
     const button=event.target.closest('button');if (!button || !registration || !$('#training-registration')) return;
+    if (button.hasAttribute('data-new-course')) {
+        $('#registration-course').value='new';$('#registration-name-label').hidden=false;
+        const input=$('#registration-name-label input');input.disabled=false;input.required=true;input.focus();
+    }
     if (button.hasAttribute('data-registration-cancel')) { $('#detail').close(); return; }
     if (button.hasAttribute('data-registration-select')) {
         registrationPeople().forEach(p=>{if (!registration.participants.has(p.id)) registration.participants.set(p.id,{attendance:'sin_capturar',grade:null});});

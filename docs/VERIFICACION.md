@@ -61,3 +61,10 @@
 - Resumen de Inicio con proporción de cobertura y cantidades reales de colaboradores activos. Panel con filtros alineados, gráfica circular, barras por departamento seleccionables y tarjetas de personas paginadas de ocho en ocho.
 - La cobertura considera personas únicas con asistencia confirmada. Periodo, grupo y departamento modifican el panorama; la búsqueda por nombre y las pestañas solo modifican la lista. Los departamentos se ordenan por cantidad de personas sin registro y pueden desplegarse todos.
 - Pruebas del modelo verifican bajas, varias asistencias por persona, periodo, grupo, departamento pendiente, búsqueda sin tildes y selecciones vacías. Se comprobaron en navegador la selección de barras, la conservación de porcentajes al buscar, paginación y móvil sin desplazamiento horizontal.
+
+## Matriz visual y navegación
+
+- Cuadrícula con resultados coloreados, notas legibles, avatares y resumen por categoría. Vista Por persona conserva los mismos colaboradores, filtros, cursos visibles y paginación; cada resultado abre su capacitación. Un selector permite saltar directamente a otro grupo de cursos.
+- Botón Agregar curso visible junto al selector activa la creación del nombre nuevo dentro del registro conjunto. Se verificó que el campo se habilita y es obligatorio; la creación sigue usando el guardado transaccional existente.
+- Se retiraron Administración y sus pantallas de la navegación. Se conservan los registros históricos y los controles de acceso del servidor. Indicadores, accesos y menú incorporan colores, profundidad y efectos compatibles con pausa de animación y movimiento reducido.
+- Se revisaron en navegador las dos vistas, salto de cursos, apertura de resultados, nuevo curso, cuatro entradas del menú y móvil sin desbordamiento horizontal. Las pruebas del modelo de matriz siguen pasando.
