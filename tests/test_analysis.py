@@ -65,7 +65,8 @@ class AnalysisTests(unittest.TestCase):
                     for n in [100, 95, 10, 0, None, 101, 'texto', 95.5]]
             with pd.ExcelWriter(path) as writer:
                 pd.DataFrame(rows, columns=headers).to_excel(writer, index=False, sheet_name='Principal')
-                pd.DataFrame(rows, columns=headers).to_excel(writer, index=False, sheet_name='Copia')
+                extra = ['AAAA000101HDFBBB01', 'PERSONA DEMO', 'OTRO CURSO', '13/02/2026', '13/02/2026', '', 50]
+                pd.DataFrame(rows + [extra], columns=headers).to_excel(writer, index=False, sheet_name='Copia')
             review = a.training(path, 'CONFIANZA', review=True)
             self.assertEqual(len(review), 8)
             self.assertEqual(review.Calificacion.iloc[:4].tolist(), [10, 9.5, 1, 0])
@@ -73,6 +74,9 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(review.Calificacion_invalida.tolist(), [False] * 5 + [True] * 3)
             self.assertTrue(review.Instructor.eq('').all())
             self.assertEqual(review.iloc[0].Fila_Excel, '2')
+            selected = a.training(path, 'CONFIANZA', review=True, sheet_name='Copia')
+            self.assertEqual(len(selected), 9)
+            self.assertEqual(selected.iloc[-1].Calificacion, 5)
 
     def test_reordered_columns_are_read_by_header(self):
         with tempfile.TemporaryDirectory() as d:

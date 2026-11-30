@@ -30,8 +30,8 @@ def dates(values):
     iso = values.str.extract(r'^(\d{4}-\d{2}-\d{2})(?: 00:00:00)?$', expand=False)
     return spanish.fillna(pd.to_datetime(iso, format='%Y-%m-%d', errors='coerce'))
 
-def training(path, group, carry_forward=False, review=False):
-    raw = pd.read_excel(path, sheet_name=0, header=None, dtype=str)
+def training(path, group, carry_forward=False, review=False, sheet_name=0):
+    raw = pd.read_excel(path, sheet_name=sheet_name, header=None, dtype=str)
     key = lambda v: ''.join(c for c in unicodedata.normalize('NFD', clean(v)) if not unicodedata.combining(c))
     candidates = [i for i in range(len(raw)) if any(key(v) == 'CURP' for v in raw.iloc[i])]
     if len(candidates) != 1:

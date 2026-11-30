@@ -29,6 +29,9 @@
 
 ## Importación de SIRCE
 
+- El analizador admite seleccionar una hoja por nombre para una carga revisada, conservando la primera como valor predeterminado. La prueba de dos hojas comprueba que la segunda puede incluir registros y notas adicionales sin mezclar ambas.
+- El resumen del lote muestra la hoja de origen cuando se registró explícitamente, además del nombre del archivo.
+
 ### Tabla compacta y edición de registros
 
 - Seis pruebas del analizador verifican encabezados por nombre, columnas reordenadas, primera hoja, fechas de Excel, aprovechamiento sobre 100 y distinción entre cero, vacío y notas inválidas.

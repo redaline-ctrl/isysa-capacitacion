@@ -70,7 +70,7 @@ async function openSirceBatch(id) {
 function sirceReviewMarkup() {
     const review = sirceReview;
     const files = Object.entries(review.sources).map(([key, source]) =>
-        `<small class="sirce-source">${sirceSources[key]} · ${escapeHtml(source.filename)}</small>`).join('');
+        `<small class="sirce-source">${sirceSources[key]} · ${escapeHtml(source.filename)}${source.sheet ? ' · ' + escapeHtml(source.sheet) : ''}</small>`).join('');
     const header = `<section class="panel course sirce-panel"><h2>Lote #${review.id}</h2>
         ${review.parent_batch ? `<p>Recuperación de cursos del lote #${review.parent_batch}</p>` : ''}${files}</section>`;
     if (review.status === 'confirmado') {
