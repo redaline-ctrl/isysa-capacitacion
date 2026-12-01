@@ -3,7 +3,7 @@
 const MatrixModel = (() => {
     const normalize = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const initial = () => ({person: '', course: '', group: '', department: '', year: '', status: 'active',
-        enrolled: true, result: 'all', peoplePage: 0, coursePage: 0, pageSize: 6, courseSize: 3, focused: false});
+        courseNames: [], enrolled: true, result: 'all', peoplePage: 0, coursePage: 0, pageSize: 6, courseSize: 3, focused: false});
     function matches(row, course, result) {
         if (!row) return false;
         if (result === 'pending') return Boolean(course.eval) && row.g === null;
@@ -13,7 +13,7 @@ const MatrixModel = (() => {
         return true;
     }
     function select({people, courses, records}, state) {
-        let filteredCourses = courses.filter(c => (state.courseKind === 'course' ? normalize(c.name) === normalize(state.course) :
+        let filteredCourses = courses.filter(c => (!state.courseNames?.length || state.courseNames.some(name=>normalize(name)===normalize(c.name))) && (state.courseKind === 'course' ? normalize(c.name) === normalize(state.course) :
             state.courseKind === 'instructor' ? normalize(c.instructor) === normalize(state.course) :
             normalize(c.name + ' ' + (c.instructor ?? '')).includes(normalize(state.course))) &&
             (!state.year || c.date.startsWith(state.year)));

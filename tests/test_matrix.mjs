@@ -41,3 +41,6 @@ const exactData={people,courses:[
 assert.equal(model.select(exactData,{...model.initial(),course:'BPM',courseKind:'course'}).filteredCourses.length,2,'Course suggestion matches every edition of the exact course');
 assert.equal(model.select(exactData,{...model.initial(),course:'ANA',courseKind:'instructor'}).filteredCourses.length,2,'Instructor suggestion does not include names containing the same prefix');
 assert.equal(model.select(exactData,{...model.initial(),course:'BPM'}).filteredCourses.length,3,'Free text still permits partial search');
+
+assert.equal(model.select(exactData,{...model.initial(),courseNames:['BPM']}).filteredCourses.length,2,'Comparison can select multiple named courses');
+assert.equal(model.select(exactData,{...model.initial(),courseNames:['BPM','INDUCCION BPM']}).filteredCourses.length,3);

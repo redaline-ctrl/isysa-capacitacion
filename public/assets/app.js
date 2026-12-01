@@ -72,6 +72,8 @@ function setSession(session) {
     $('#login-submit').disabled = false;
     $('#login-status').textContent = '';
     if (!user) {
+        document.body.classList.remove('audit-presenting');
+        auditState={mode:'course',course:'',person:'',year:'',from:'',to:'',edition:'',department:'',group:'',status:'active',result:'all',page:0,presentation:false};
         clearSirceReview();
         people = [];
         courses = [];
@@ -295,12 +297,12 @@ function filterCourses() {
         '<p class="notice">No hay ediciones que coincidan con la búsqueda y los filtros.</p>';
 }
 
-function matrix() {
+function comparisonMatrix() {
     const field = (key, label, placeholder) => `<label>${label}<input class="field" data-matrix-filter="${key}" placeholder="${placeholder}" value="${escapeHtml(matrixState[key])}"></label>`;
     const choices = (key, label, items) => `<label>${label}<select data-matrix-filter="${key}">${items.map(([v,l]) => `<option value="${escapeHtml(v)}" ${String(matrixState[key]) === String(v) ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></label>`;
     return head('Matriz de capacitación', 'Encuentra a tu equipo y revisa sus resultados sin recorrer toda la tabla.',
         '<button class="btn" id="export">Exportar filtros</button>') +
-        `<section class="panel matrix-controls" aria-label="Filtros de la matriz"><div class="matrix-filters">
+        `<section class="panel matrix-controls" aria-label="Filtros de la matriz"><div class="audit-compare-courses"><label>Cursos que quieres comparar<select id="compare-course"><option value="">Añadir un curso a la comparación</option>${[...new Set(courses.map(c=>c.name))].sort().filter(n=>!(matrixState.courseNames||[]).includes(n)).map(n=>option(n,n)).join('')}</select></label><div class="audit-compare-chips">${(matrixState.courseNames||[]).map(n=>`<button class="btn" data-compare-remove="${escapeHtml(n)}" aria-label="Quitar ${escapeHtml(n)} de la comparación">${escapeHtml(n)} ×</button>`).join('') || '<small>Sin selección específica: se muestran todos los cursos que coincidan con los filtros.</small>'}</div></div><p id="compare-selection-context" class="audit-note"></p><div class="matrix-filters">
         ${field('person','Colaborador','Nombre o clave laboral')}${field('course','Curso o instructor','Buscar una capacitación')}
         ${choices('group','Grupo',[['','Todos los grupos'],['Confianza','Confianza'],['Sindicato','Sindicato']])}
         </div><details class="matrix-more"><summary>Más filtros</summary><div class="matrix-filters">
@@ -322,6 +324,7 @@ function matrixSelection() {
 function updateMatrix() {
     if (route !== 'matriz' || !$('#matrix-view')) return;
     const data = matrixSelection();
+    if ($('#compare-selection-context')) $('#compare-selection-context').textContent=[matrixState.department||'Todos los departamentos',matrixState.group||'Todos los grupos',matrixState.year||'Todo el historial',({active:'Activos',inactive:'Dados de baja',all:'Todos los estados'})[matrixState.status],matrixState.courseNames?.length?matrixState.courseNames.length+(matrixState.courseNames.length===1?' curso elegido':' cursos elegidos'):'Todos los cursos del filtro'].join(' · ');
     matrixState.peoplePage = data.peoplePage;
     matrixState.coursePage = data.coursePage;
     $('#main').classList.toggle('matrix-focused', matrixState.focused);
@@ -470,7 +473,7 @@ function render() {
     const hash = location.hash.slice(1);
     route = Object.hasOwn(screens, hash) ? hash : 'inicio';
     $('#main').classList.toggle('matrix-page', route === 'matriz');
-    $('#main').classList.toggle('matrix-focused', route === 'matriz' && matrixState.focused);
+    $('#main').classList.toggle('matrix-focused', route === 'matriz' && auditState.mode === 'compare' && matrixState.focused);
     $('#crumb').textContent = pages[route] ?? adminPages[route] ?? secondaryPages[route] ?? (route === 'sin-capacitacion' ? 'Seguimiento del equipo' : 'Administración');
     $('#global-search').placeholder = route === 'cursos' ? 'Buscar curso o instructor…' : 'Buscar colaborador o clave…';
     $('#global-search').setAttribute('aria-label', route === 'cursos' ? 'Buscar curso o instructor' : 'Buscar colaborador o clave');
@@ -481,7 +484,8 @@ function render() {
         else link.removeAttribute('aria-current');
     }
     $('#main').innerHTML = screens[route]();
-    if (route === 'matriz') updateMatrix();
+    document.body.classList.toggle('audit-presenting',route==='matriz'&&auditState.mode!=='compare'&&auditState.presentation);
+    if (route === 'matriz') { updateMatrix(); updateAudit(); }
     if (route === 'colaboradores') {
         if (openPendingPeople) { $('#pending-filter').value='pending'; $('#status-filter').value='all'; openPendingPeople=false; }
         filterPeople();

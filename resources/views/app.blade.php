@@ -12,6 +12,8 @@
     <script src="{{ asset('assets/coverage.js') }}?v={{ filemtime(public_path('assets/coverage.js')) }}" defer></script>
     <script src="{{ asset('assets/registration.js') }}?v={{ filemtime(public_path('assets/registration.js')) }}" defer></script>
     <script src="{{ asset('assets/search.js') }}?v={{ filemtime(public_path('assets/search.js')) }}" defer></script>
+    <script src="{{ asset('assets/audit-model.js') }}?v={{ filemtime(public_path('assets/audit-model.js')) }}" defer></script>
+    <script src="{{ asset('assets/audit.js') }}?v={{ filemtime(public_path('assets/audit.js')) }}" defer></script>
     <script src="{{ asset('assets/app.js') }}?v={{ filemtime(public_path('assets/app.js')) }}" defer></script>
 </head>
 <body data-api="{{ url('/api') }}">

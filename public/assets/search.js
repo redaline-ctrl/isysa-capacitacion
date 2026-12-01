@@ -98,7 +98,7 @@ const SearchUI = (()=>{
         document.querySelectorAll('[data-matrix-filter="person"], [data-matrix-filter="course"], #training-registration input[name="instructor"], [data-edit-catalog="editions"] input[name="instructor"]').forEach(input=>{
             input.dataset.suggest=input.name==='instructor'?'instructors':input.dataset.matrixFilter==='person'?'people':'combined';enhance(input);
         });
-        document.querySelectorAll('#registration-course, #dept-filter, #registration-dept, #coverage-dept, [data-matrix-filter="department"]').forEach(select=>{
+        document.querySelectorAll('#compare-course, #audit-course, #audit-person, #audit-department, #registration-course, #dept-filter, #registration-dept, #coverage-dept, [data-matrix-filter="department"]').forEach(select=>{
             if(select._searchProxy){sync(select._searchProxy);return;}
             const input=document.createElement('input');input.type='text';input.className='field';input.placeholder=select.options[0]?.textContent||'Selecciona una opción';input.dataset.suggest='select';
             input.required=select.required;input._sourceSelect=select;select._searchProxy=input;
