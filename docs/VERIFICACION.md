@@ -74,3 +74,11 @@
 - El rol capturista puede registrar capacitaciones (incluyendo cursos nuevos dentro del formulario conjunto) y agregar participantes a las existentes. La interfaz muestra estas acciones para ambos roles.
 - Se mantienen exclusivos de coordinación el alta y edición del padrón, edición de datos de capacitaciones existentes, cambio de modalidad, importaciones e historial administrativo. El endpoint de registro continúa exigiendo sesión activa y CSRF.
 - La prueba HTTP aislada registra una capacitación y participantes con la cuenta capturista, y conserva las comprobaciones que rechazan cambios de padrón y edición de capacitaciones para ese rol.
+
+## Sugerencias y selectores con búsqueda
+
+- Los buscadores de la matriz, cabecera, colaboradores, capacitaciones, seguimiento y participantes muestran listas al enfocar o escribir. Colaboradores incluyen clave y departamento; cursos e instructores aparecen agrupados. Seleccionar un curso aplica su nombre exacto y muestra todas sus fechas, sin incluir otro curso solo por contener el mismo texto.
+- Cursos de registro y departamentos permiten buscar dentro del selector, conservando los valores originales y los eventos de filtrado. Los filtros cortos de grupo, año, estado y modalidad mantienen sus listas. El instructor de una nueva capacitación acepta sugerencias o texto nuevo.
+- Flechas y Enter permiten elegir, Escape cierra la lista sin cerrar el formulario, y la cruz limpia el filtro. Las listas se posicionan dentro del diálogo o la pantalla sin recortarse por las tablas.
+- Se verificaron selección de curso/instructor en matriz y cabecera, coincidencia por clave de colaborador, limpieza, curso existente y nuevo, departamento de seguimiento (27 personas sin registro en Molinos y Envasados), participante y móvil sin desbordamiento horizontal. No se guardaron datos ficticios.
+- Pruebas de búsqueda verifican tildes, mayúsculas, palabras en distinto orden, claves y términos parciales. El modelo de matriz verifica coincidencia exacta de curso/instructor y conservación de búsqueda libre. Pasan también las pruebas previas de matriz y cobertura.

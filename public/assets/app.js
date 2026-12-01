@@ -65,6 +65,7 @@ async function api(path, method = 'GET', payload) {
 }
 
 function setSession(session) {
+    SearchUI.close();
     ({user, csrf} = session);
     $('#application').hidden = !user;
     $('#login-screen').hidden = Boolean(user);
@@ -277,7 +278,9 @@ function coursePage() {
 
 function filterCourses() {
     if (!$('#course-list')) return;
-    const list = courses.filter(c => normalize(c.name + ' ' + (c.instructor ?? '')).includes(normalize(courseFilters.query.trim())) &&
+    const list = courses.filter(c => (courseFilters.kind === 'course' ? normalize(c.name) === normalize(courseFilters.query.trim()) :
+        courseFilters.kind === 'instructor' ? normalize(c.instructor ?? '') === normalize(courseFilters.query.trim()) :
+        normalize(c.name + ' ' + (c.instructor ?? '')).includes(normalize(courseFilters.query.trim()))) &&
         (!courseFilters.mode || (courseFilters.mode === 'graded' ? Boolean(c.eval) : !c.eval)) &&
         (!courseFilters.year || c.date.startsWith(courseFilters.year)) && (!courseFilters.pending ||
         (courseFilters.pending === 'hours' ? !c.hours : courseFilters.pending === 'instructor' ? !c.instructor :
@@ -348,9 +351,11 @@ function updateMatrix() {
 }
 
 function openDialog(markup) {
+    SearchUI.close();
     $('#detail-status').textContent = '';
     $('#detail-body').innerHTML = markup;
     if (!$('#detail').open) $('#detail').showModal();
+    SearchUI.refresh();
 }
 
 function profile(id, tab = 'courses') {
@@ -459,6 +464,7 @@ async function loadAudit(page = 1) {
 }
 
 function render() {
+    SearchUI.close();
     if (!user) return;
     const screens = {inicio: home, colaboradores: collaborators, cursos: coursePage, matriz: matrix, 'sin-capacitacion': coveragePage};
     const hash = location.hash.slice(1);
@@ -482,6 +488,7 @@ function render() {
     }
     if (route === 'sin-capacitacion') filterCoverage();
     if (route === 'cursos') filterCourses();
+    SearchUI.refresh();
     if (route === 'bitacora') void loadAudit();
     if (route === 'importaciones') {
         updateSirceSelection();
@@ -660,12 +667,14 @@ syncMotion();
 document.addEventListener('input', event => {
     if (event.target.dataset.matrixFilter && event.target.type !== 'checkbox' && event.target.tagName === 'INPUT') {
         matrixState[event.target.dataset.matrixFilter] = event.target.value.trim();
+        if (event.target.dataset.matrixFilter === 'course') matrixState.courseKind=SearchUI.choice(event.target)?.kind;
         matrixState.peoplePage = 0;
         matrixState.coursePage = 0;
         updateMatrix();
     }
     if (event.target.id === 'course-search') {
         courseFilters.query = event.target.value;
+        courseFilters.kind = SearchUI.choice(event.target)?.kind;
         $('#global-search').value = event.target.value;
         filterCourses();
     }
@@ -677,12 +686,14 @@ document.addEventListener('input', event => {
     if (event.target.id !== 'global-search') return;
     if (route === 'cursos') {
         courseFilters.query = event.target.value;
+        courseFilters.kind = SearchUI.choice(event.target)?.kind;
         $('#course-search').value = event.target.value;
         filterCourses();
         return;
     }
     globalPeopleQuery = event.target.value;
     if (route !== 'colaboradores') {
+        if (!SearchUI.choice(event.target)) return;
         location.hash = 'colaboradores';
         return;
     }
@@ -700,8 +711,7 @@ document.addEventListener('change', async event => {
     }
     if (input.id === 'matrix-course-jump') { matrixState.coursePage=Number(input.value);updateMatrix();$('#matrix-course-jump').focus(); }
     if (input.id === 'matrix-page-size' || input.id === 'matrix-person-page') {
-        if (input.id === 'matrix-course-jump') { matrixState.coursePage=Number(input.value);updateMatrix();$('#matrix-course-jump').focus(); }
-    if (input.id === 'matrix-page-size') {
+        if (input.id === 'matrix-page-size') {
             matrixState.pageSize = Number(input.value);
             matrixState.peoplePage = 0;
         } else matrixState.peoplePage = Number(input.value);
@@ -817,7 +827,7 @@ document.addEventListener('submit', async event => {
     }
 });
 
-$('#detail').addEventListener('close', () => $('#detail-body').replaceChildren());
+$('#detail').addEventListener('close', () => { SearchUI.close(); $('#detail-body').replaceChildren(); });
 window.addEventListener('hashchange', render);
 window.matchMedia('(max-width: 600px)').addEventListener('change', updateMatrix);
 window.matchMedia('(max-width: 1100px)').addEventListener('change', updateMatrix);

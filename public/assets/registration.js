@@ -78,7 +78,7 @@ document.addEventListener('change', event=>{
 document.addEventListener('click',event=>{
     const button=event.target.closest('button');if (!button || !registration || !$('#training-registration')) return;
     if (button.hasAttribute('data-new-course')) {
-        $('#registration-course').value='new';$('#registration-name-label').hidden=false;
+        $('#registration-course').value='new';SearchUI.syncSelect($('#registration-course'));$('#registration-name-label').hidden=false;
         const input=$('#registration-name-label input');input.disabled=false;input.required=true;input.focus();
     }
     if (button.hasAttribute('data-registration-cancel')) { $('#detail').close(); return; }

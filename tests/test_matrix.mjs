@@ -32,3 +32,12 @@ assert.equal(model.select(data,{...state,group:'Sindicato',status:'all',result:'
 assert.equal(model.select(data,{...state,course:'no existe'}).visibleCourses.length,0);
 assert.equal(model.select(data,{...state,courseSize:1}).visibleCourses.length,1);
 console.log('Matriz: filtros, paginación, cero, sin calificación, activos y exportación verificados.');
+
+const exactData={people,courses:[
+ {id:101,name:'BPM',instructor:'ANA',date:'2026-01-01',eval:true},
+ {id:102,name:'INDUCCION BPM',instructor:'ANA MARIA',date:'2026-02-01',eval:true},
+ {id:103,name:'BPM',instructor:'ANA',date:'2026-03-01',eval:true}],
+ records:[{p:1,c:101,g:9},{p:1,c:102,g:10},{p:1,c:103,g:8}]};
+assert.equal(model.select(exactData,{...model.initial(),course:'BPM',courseKind:'course'}).filteredCourses.length,2,'Course suggestion matches every edition of the exact course');
+assert.equal(model.select(exactData,{...model.initial(),course:'ANA',courseKind:'instructor'}).filteredCourses.length,2,'Instructor suggestion does not include names containing the same prefix');
+assert.equal(model.select(exactData,{...model.initial(),course:'BPM'}).filteredCourses.length,3,'Free text still permits partial search');

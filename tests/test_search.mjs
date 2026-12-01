@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const ui=vm.runInNewContext(readFileSync(new URL('../public/assets/search.js',import.meta.url),'utf8')+'\nSearchUI;', {document:{addEventListener(){}},window:{addEventListener(){}}});
+assert.ok(ui.match('JOSÉ MONFORTE · 11207','monforte jose'));
+assert.ok(ui.match('BUENAS PRÁCTICAS DE MANUFACTURA','buenas practicas'));
+assert.ok(ui.match('LUIS OROZCO VERDUZCO','oroz'));
+assert.ok(ui.match('MODELO HACCP',''));
+assert.equal(ui.match('MODELO HACCP','no existe'),false);
+assert.equal(ui.match('JUAN 12345','12346'),false);
+console.log('Sugerencias: tildes, mayúsculas, varias palabras, claves y búsquedas parciales verificadas.');

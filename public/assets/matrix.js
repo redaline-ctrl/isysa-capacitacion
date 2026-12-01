@@ -13,7 +13,9 @@ const MatrixModel = (() => {
         return true;
     }
     function select({people, courses, records}, state) {
-        let filteredCourses = courses.filter(c => normalize(c.name + ' ' + (c.instructor ?? '')).includes(normalize(state.course)) &&
+        let filteredCourses = courses.filter(c => (state.courseKind === 'course' ? normalize(c.name) === normalize(state.course) :
+            state.courseKind === 'instructor' ? normalize(c.instructor) === normalize(state.course) :
+            normalize(c.name + ' ' + (c.instructor ?? '')).includes(normalize(state.course))) &&
             (!state.year || c.date.startsWith(state.year)));
         if (state.result !== 'all') filteredCourses = filteredCourses.filter(c => records.some(r => r.c === c.id && matches(r,c,state.result)));
         const courseMap = new Map(filteredCourses.map(c => [c.id, c]));

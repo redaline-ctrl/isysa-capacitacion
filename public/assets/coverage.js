@@ -72,7 +72,7 @@ document.addEventListener('click',e=>{
     }
     if (b.dataset.coverageDept || b.hasAttribute('data-coverage-clear-dept')) {
         coverageState.department=b.dataset.coverageDept===coverageState.department?'':(b.dataset.coverageDept || '');coverageState.page=0;
-        $('#coverage-dept').value=coverageState.department;filterCoverage();
+        $('#coverage-dept').value=coverageState.department;SearchUI.syncSelect($('#coverage-dept'));filterCoverage();
     }
     if (b.hasAttribute('data-coverage-departments')) {coverageState.departments=!coverageState.departments;filterCoverage();b.focus({preventScroll:true});}
     if (b.dataset.coveragePage) {const step=b.dataset.coveragePage;coverageState.page+=Number(step);filterCoverage();document.querySelector(`[data-coverage-page="${step}"]:not(:disabled)`)?.focus({preventScroll:true});}
