@@ -34,3 +34,6 @@ const large={...data,records:Array.from({length:19},(_,i)=>({...records[0],id:i+
 const paged=model.select(large,{...state,page:99});
 assert.equal(paged.rows.length,19,'Full report retains results beyond visible page');assert.equal(paged.page,2);assert.equal(paged.visible.length,3);
 console.log('Auditoría: personas únicas, asistencias, notas cero/vacías, evidencias, periodos, grupos, bajas, historial y paginación verificados.');
+
+assert.equal(q({mode:'person',person:'1',group:'Sindicato'}).rows.length,0,'A collaborator from a different group is excluded');
+assert.equal(q({mode:'person',person:'1',group:'Confianza'}).rows.length,3,'Group selection preserves the matching personal history');

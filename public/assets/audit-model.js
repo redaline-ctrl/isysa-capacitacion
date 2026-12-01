@@ -3,7 +3,8 @@ const AuditModel=(()=>{
     const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     function select({people,courses,records},s){
         const byPerson=new Map(people.map(p=>[p.id,p])),byCourse=new Map(courses.map(c=>[c.id,c]));
-        const person=s.mode==='person'?byPerson.get(Number(s.person)):null;
+        const candidate=s.mode==='person'?byPerson.get(Number(s.person)):null;
+        const person=candidate&&(!s.group||candidate.group===s.group)?candidate:null;
         const population=s.mode==='person'?(person?[person]:[]):people.filter(p=>(s.status==='all'||(s.status==='inactive'?p.active===false:p.active!==false))&&(!s.group||p.group===s.group)&&(!s.department||p.dept===s.department));
         const ids=new Set(population.map(p=>p.id));
         const editions=courses.filter(c=>(!s.year||c.date.startsWith(s.year))&&(!s.from||c.date>=s.from)&&(!s.to||c.date<=s.to)&&
